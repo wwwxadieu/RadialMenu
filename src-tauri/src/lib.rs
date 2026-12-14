@@ -4,6 +4,7 @@ mod autostart;
 mod backdrop;
 mod backup;
 mod commands;
+mod convert;
 mod foreground;
 mod gesture;
 mod hook;
@@ -21,6 +22,7 @@ use std::time::Instant;
 
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, RunEvent, Theme, WindowEvent};
+use tauri_plugin_notification::NotificationExt;
 
 use actions::{Executor, Job};
 use foreground::Target;
@@ -263,6 +265,19 @@ pub fn apply_paused(app: &AppHandle, paused: bool) {
 
 pub fn toggle_paused(app: &AppHandle) {
     apply_paused(app, !hook::is_paused());
+}
+
+/// Hiện một thông báo của Windows (toast), ví dụ kết quả Chuyển đổi.
+fn notify(app: &AppHandle, body: &str) {
+    if let Err(e) = app
+        .notification()
+        .builder()
+        .title("Radial Menu")
+        .body(body)
+        .show()
+    {
+        eprintln!("[radial] không hiện được thông báo: {e}");
+    }
 }
 
 pub fn show_main_window(app: &AppHandle) {
@@ -605,17 +620,34 @@ fn start_engine(app: &AppHandle) {
     let state = app.state::<AppState>();
 
     let reporter = app.clone();
-    let _ = state.executor.set(Executor::start(move |outcome| {
-        if let Err(message) = outcome.result {
-            log(
-                &reporter,
-                LogEvent::Error {
-                    label: outcome.label,
-                    message,
-                },
-            );
-        }
-    }));
+    let notifier = app.clone();
+    let _ = state.executor.set(Executor::start(
+        move |outcome| {
+            if let Err(message) = outcome.result {
+                log(
+                    &reporter,
+                    LogEvent::Error {
+                        label: outcome.label,
+                        message,
+                    },
+                );
+            }
+        },
+        move |done| {
+            // Lỗi từng file vào Nhật ký, cả lô gói trong một thông báo.
+            for message in done.report.errors {
+                log(
+                    &notifier,
+                    LogEvent::Error {
+                        label: done.label.clone(),
+                        message,
+                    },
+                );
+            }
+            println!("[radial] {}: {}", done.label, done.report.summary);
+            notify(&notifier, &done.report.summary);
+        },
+    ));
 
     let (backdrop_tx, backdrop_rx) = std::sync::mpsc::channel::<BackdropJob>();
     let painter = app.clone();
@@ -719,6 +751,7 @@ pub fn run() {
             show_main_window(app);
         }))
         .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_notification::init())
         .invoke_handler(tauri::generate_handler![
             commands::get_state,
             commands::save_profile,
