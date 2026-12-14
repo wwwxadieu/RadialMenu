@@ -66,6 +66,8 @@ src-tauri/src/
   probe.rs       tra app ngoài thread hook, hook chỉ chờ tối đa 25 ms
   actions.rs     chạy hành động trên thread riêng
   actions/win.rs SendInput, click, kích hoạt cửa sổ, ShellExecute
+  convert.rs     chuyển đổi file: ảnh ↔ ảnh, ảnh → PDF (trình ghi PDF tự viết), tên không trùng, câu thông báo (có test)
+  convert/win.rs đọc PDF bằng WinRT Windows.Data.Pdf, render từng trang
   backdrop.rs    làm mờ ảnh nền (có test); backdrop/win.rs chụp màn hình bằng GDI
   gesture.rs     máy trạng thái cử chỉ (thuần Rust, có test)
   hook.rs        API hook dùng chung, bản giả cho nền tảng khác
@@ -145,13 +147,13 @@ Bản mới có thêm profile mặc định nào thì app tự ghi file đó và
 
 ## Chuyển đổi file
 
-Lệnh `convert` lấy danh sách file đang chọn trên thread `radial-actions` (cần COM với Explorer, giống `openWith`), rồi giao việc chuyển cho một thread riêng, vì PDF nhiều trang có thể mất vài giây và thread `radial-actions` chạy tuần tự mọi lệnh của menu. Thư mục được chọn bị bỏ qua; đầu vào nhận theo phần mở rộng, không phân biệt hoa thường: png, jpg, jpeg, webp, bmp, gif (khung đầu), tif, tiff, ico, pdf.
+Lệnh `convert` lấy danh sách file đang chọn trên thread `radial-actions` (cần COM với Explorer, giống `openWith`), rồi giao việc chuyển cho thread `radial-convert` (chạy lần lượt từng lần chuyển, có COM MTA cho WinRT), vì PDF nhiều trang có thể mất vài giây và thread `radial-actions` chạy tuần tự mọi lệnh của menu. Thư mục được chọn bị bỏ qua; đầu vào nhận theo phần mở rộng, không phân biệt hoa thường: png, jpg, jpeg, webp, bmp, gif (khung đầu), tif, tiff, ico, pdf.
 
 | Đầu vào | `to` | Kết quả |
 | --- | --- | --- |
 | ảnh | `png`, `jpg`, `webp`, `bmp`, `ico` | `<tên>.<đuôi mới>` cạnh file gốc |
 | ảnh đã đúng định dạng (`jpeg` → `jpg`) | cùng loại | bỏ qua, ghi chú "đã là JPG" |
-| một hoặc nhiều ảnh | `pdf` | gộp thành một `<tên ảnh đầu>.pdf` cạnh ảnh đầu tiên (theo thứ tự đường dẫn tăng dần); mỗi ảnh một trang, khổ trang = kích thước ảnh ở 96 DPI |
+| một hoặc nhiều ảnh | `pdf` | gộp thành một `<tên ảnh đầu>.pdf` cạnh ảnh đầu tiên (xếp theo tên file kiểu tự nhiên như File Explorer: `2.png` trước `10.png`); mỗi ảnh một trang, khổ trang = kích thước ảnh ở 96 DPI |
 | pdf | `png`, `jpg`, `webp`, `bmp` | mỗi trang một ảnh ở 150 DPI (cạnh dài tối đa 6000 px); 1 trang → `<tên>.<đuôi>`, nhiều trang → thư mục `<tên>` chứa `<tên> - trang 01.<đuôi>`… |
 | pdf | `ico` / `pdf` | lỗi "PDF không chuyển được sang ICO" / bỏ qua |
 
