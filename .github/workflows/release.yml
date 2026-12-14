@@ -17,7 +17,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Tag phát hành, ví dụ v0.3.0 (phải khớp phiên bản trong tauri.conf.json)"
+        description: "Tag phát hành, ví dụ v0.4.0 (V hoa hay thiếu v đều được; phải khớp phiên bản trong tauri.conf.json)"
         required: true
         type: string
 
@@ -25,7 +25,8 @@ permissions:
   contents: write
 
 env:
-  TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+  # Chữ người dùng gõ; bước "Chuẩn hoá tag" đổi thành TAG dạng v1.2.3.
+  TAG_INPUT: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
 
 concurrency:
   group: release-${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
@@ -41,6 +42,14 @@ jobs:
         with:
           node-version: 20
           cache: npm
+
+      - name: Chuẩn hoá tag
+        shell: bash
+        run: |
+          # Bàn phím điện thoại hay tự viết hoa: " V0.4.0 " hay "0.4.0" đều thành "v0.4.0".
+          t=$(printf '%s' "$TAG_INPUT" | tr -d '[:space:]')
+          t="v${t#[vV]}"
+          echo "TAG=$t" >> "$GITHUB_ENV"
 
       - name: Kiểm tra tag khớp phiên bản
         shell: bash
