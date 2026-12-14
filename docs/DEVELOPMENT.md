@@ -147,7 +147,7 @@ Bản mới có thêm profile mặc định nào thì app tự ghi file đó và
 
 ## Chuyển đổi file
 
-Lệnh `convert` lấy danh sách file đang chọn trên thread `radial-actions` (cần COM với Explorer, giống `openWith`), rồi giao việc chuyển cho thread `radial-convert` (chạy lần lượt từng lần chuyển, có COM MTA cho WinRT), vì PDF nhiều trang có thể mất vài giây và thread `radial-actions` chạy tuần tự mọi lệnh của menu. Thư mục được chọn bị bỏ qua; đầu vào nhận theo phần mở rộng, không phân biệt hoa thường: png, jpg, jpeg, webp, bmp, gif (khung đầu), tif, tiff, ico, pdf.
+Lệnh `convert` lấy danh sách file đang chọn trên thread `radial-actions` (cần COM với Explorer, giống `openWith`), rồi giao việc chuyển cho thread `radial-convert` (chạy lần lượt từng lần chuyển, có COM MTA cho WinRT), vì PDF nhiều trang có thể mất vài giây và thread `radial-actions` chạy tuần tự mọi lệnh của menu. Thư mục được chọn bị bỏ qua; loại đầu vào (và việc bỏ qua file đã đúng định dạng) nhận theo phần mở rộng, không phân biệt hoa thường: png, jpg, jpeg, webp, bmp, gif (khung đầu), tif, tiff, ico, pdf. Còn nội dung ảnh thì giải mã theo phần đầu file, nên ảnh PNG đặt nhầm đuôi `.jpg` vẫn đọc được.
 
 | Đầu vào | `to` | Kết quả |
 | --- | --- | --- |
@@ -158,6 +158,7 @@ Lệnh `convert` lấy danh sách file đang chọn trên thread `radial-actions
 | pdf | `ico` / `pdf` | lỗi "PDF không chuyển được sang ICO" / bỏ qua |
 
 - Không bao giờ ghi đè: trùng tên thì thêm ` (1)`, ` (2)`… (cả với thư mục ảnh của PDF).
+- Ảnh cần quá 512 MB bộ nhớ khi giải mã (mức mặc định của crate `image`) báo "ảnh quá lớn" trước khi cấp phát. Cạnh tối đa: WEBP 16384 px, JPG và trang PDF 65535 px.
 - JPG chất lượng 90; JPG và BMP lót nền trắng. WEBP chỉ mã hoá lossless (giới hạn của crate `image`). ICO gồm các cỡ 16, 32, 48, 256, thu nhỏ giữ tỉ lệ và đệm trong suốt cho vuông.
 - Ghi PDF bằng trình ghi tối giản viết tay (không thêm crate PDF): mỗi trang nhúng một ảnh JPEG (`DCTDecode`). Đọc PDF bằng WinRT `Windows.Data.Pdf` có sẵn trong Windows 10/11.
 - Xong một lần chạy, app hiện một thông báo Windows (`tauri-plugin-notification`), ví dụ "Đã chuyển 3 file sang JPG." hoặc "Đã chuyển 2/3 file sang PNG. Lỗi: a.heic — chưa hỗ trợ định dạng HEIC.". Mỗi lỗi cũng ghi vào Nhật ký. Chưa chọn file nào thì chỉ ghi Nhật ký, không có thông báo.
@@ -189,7 +190,7 @@ App đã cài hỏi `https://github.com/wwwxadieu/RadialMenu/releases/latest/dow
 11. Menu con: đặt một góc là Menu con có 3 lệnh. Kéo qua mép ở góc đó: vòng lệnh đổi sang menu con, kéo tiếp rồi nhả là chạy. Nhả ở góc đó: menu con chờ bấm, bấm trái vào một lệnh là chạy, bấm ra ngoài thì đóng và cú bấm vẫn tới app bên dưới.
 12. Cập nhật: cài bản cũ hơn từ trang Releases, mở cài đặt, bấm "Kiểm tra bản mới" rồi "Cập nhật ngay": hỏi quyền Admin, cài xong app tự mở lại, "Chạy cùng Windows" vẫn giữ.
 13. Chuyển đổi: kéo menu con "Chuyển đổi" từ Thư viện lệnh vào bộ File Explorer rồi Lưu. Chuẩn bị một thư mục có vài ảnh PNG (một ảnh có nền trong suốt), một PDF nhiều trang và một file `.heic` hoặc `.docx`.
-    - PNG → JPG: kéo menu trên ảnh PNG, chọn Sang JPG. Có `<tên>.jpg` cạnh file gốc, chỗ trong suốt thành nền trắng, có thông báo "Đã chuyển 1 file sang JPG.". Làm lại lần nữa: file mới là `<tên> (1).jpg`, file cũ không bị ghi đè. Chuyển một file `.jpeg` sang JPG: được bỏ qua, ghi chú "đã là JPG".
+    - PNG → JPG: kéo menu trên ảnh PNG, chọn Sang JPG. Có `<tên>.jpg` cạnh file gốc, chỗ trong suốt thành nền trắng, có thông báo "Đã chuyển `<tên>.png` sang JPG.". Làm lại lần nữa: file mới là `<tên> (1).jpg`, file cũ không bị ghi đè. Chuyển một file `.jpeg` sang JPG: được bỏ qua, ghi chú "đã là JPG".
     - Ảnh → PDF gộp: chọn 3 ảnh tên `2.png`, `10.png`, `1.png`, kéo menu trên một trong 3 ảnh, chọn Ảnh → PDF. Có một file `1.pdf`, 3 trang theo thứ tự 1, 2, 10 (như File Explorer), mỗi trang vừa khít ảnh; thông báo "Đã gộp 3 ảnh thành 1.pdf.".
     - Chọn lại file dưới con trỏ: chọn sẵn đúng 1 ảnh A, kéo menu trên ảnh B khác, chọn Sang JPG: B được chuyển (cú click chọn lại B). Chọn sẵn 2 ảnh rồi kéo menu trên ảnh thứ ba: chuyển 2 ảnh đã chọn, vùng chọn không đổi. Mở bằng cũng vậy.
     - PDF nhiều trang → ảnh: dùng "PDF → ảnh PNG" trên file PDF. Có thư mục cùng tên chứa `<tên> - trang 01.png`, `… - trang 02.png`…, ảnh nét (150 DPI). PDF 1 trang thì ra thẳng `<tên>.png` cạnh file. Trong lúc chuyển PDF dài, menu vẫn mở và chạy lệnh khác bình thường.

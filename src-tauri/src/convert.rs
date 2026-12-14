@@ -17,7 +17,7 @@ use image::codecs::webp::WebPEncoder;
 use image::imageops::{self, FilterType};
 use image::metadata::Orientation;
 use image::{
-    ColorType, DynamicImage, ExtendedColorType, ImageDecoder, ImageError, ImageReader, Rgb,
+    ColorType, DynamicImage, ExtendedColorType, ImageDecoder, ImageError, ImageReader, Limits, Rgb,
     RgbImage, RgbaImage,
 };
 
@@ -30,6 +30,10 @@ const PDF_MAX_SIDE: f64 = 6000.0;
 /// Cạnh dài tối đa của trang PDF ghi ra (giới hạn của Acrobat: 200 inch).
 const PDF_MAX_PAGE_PT: f64 = 14_400.0;
 const JPEG_QUALITY: u8 = 90;
+/// Cạnh dài nhất (px) JPG ghi được; trang PDF nhúng ảnh JPG nên cùng giới hạn.
+const JPEG_MAX_SIDE: u32 = 65_535;
+/// Cạnh dài nhất (px) WEBP ghi được.
+const WEBP_MAX_SIDE: u32 = 16_384;
 /// Các cỡ trong một file ICO.
 const ICO_SIZES: [u32; 4] = [16, 32, 48, 256];
 /// Số lỗi nêu tên trong thông báo; còn lại gộp thành "và N lỗi khác".
@@ -236,6 +240,12 @@ fn load_image(path: &Path) -> Result<DynamicImage, String> {
         .and_then(ImageReader::with_guessed_format)
         .map_err(|e| format!("không đọc được file: {e}"))?;
     let mut decoder = reader.into_decoder().map_err(image_error)?;
+    // `into_decoder` không tự giữ giới hạn bộ nhớ như `ImageReader::decode`: file chỉ vài
+    // chục byte nhưng khai báo ảnh 60000×60000 sẽ làm app xin hơn 10 GB RAM và tắt ngang.
+    // Kiểm tra trước khi cấp phát, cùng mức mặc định của crate `image` (512 MB).
+    Limits::default()
+        .reserve(decoder.total_bytes())
+        .map_err(image_error)?;
     let orientation = decoder.orientation().unwrap_or(Orientation::NoTransforms);
     let mut img = DynamicImage::from_decoder(decoder).map_err(image_error)?;
     img.apply_orientation(orientation);
@@ -258,17 +268,38 @@ fn flatten(img: &DynamicImage) -> RgbImage {
     out
 }
 
+/// Lỗi của crate `image` có thể xuống dòng; gộp lại một dòng cho thông báo và Nhật ký.
+fn one_line(e: &ImageError) -> String {
+    e.to_string()
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+/// Ảnh vượt cỡ tối đa của định dạng đích: báo rõ thay cho lỗi tiếng Anh của bộ mã hoá.
+fn check_side(img: &DynamicImage, max: u32, to: ConvertTarget) -> Result<(), String> {
+    if img.width().max(img.height()) > max {
+        return Err(format!(
+            "ảnh {}×{} px quá lớn cho {} (mỗi cạnh tối đa {max} px)",
+            img.width(),
+            img.height(),
+            to.label()
+        ));
+    }
+    Ok(())
+}
+
 fn encode_jpeg(img: &DynamicImage) -> Result<Vec<u8>, String> {
     let mut out = Vec::new();
     JpegEncoder::new_with_quality(&mut out, JPEG_QUALITY)
         .encode_image(&flatten(img))
-        .map_err(|e| format!("không mã hoá được JPG: {e}"))?;
+        .map_err(|e| format!("không mã hoá được JPG: {}", one_line(&e)))?;
     Ok(out)
 }
 
 /// ICO nhiều cỡ: mỗi cỡ thu nhỏ giữ tỉ lệ, đệm trong suốt cho vuông.
 fn encode_ico(img: &DynamicImage) -> Result<Vec<u8>, String> {
-    let fail = |e: ImageError| format!("không mã hoá được ICO: {e}");
+    let fail = |e: ImageError| format!("không mã hoá được ICO: {}", one_line(&e));
     let mut frames = Vec::with_capacity(ICO_SIZES.len());
     for size in ICO_SIZES {
         let fitted = img.resize(size, size, FilterType::Lanczos3).to_rgba8();
@@ -292,7 +323,10 @@ fn encode_ico(img: &DynamicImage) -> Result<Vec<u8>, String> {
 fn encode(img: &DynamicImage, to: ConvertTarget) -> Result<Vec<u8>, String> {
     let mut out = Vec::new();
     let result = match to {
-        ConvertTarget::Jpg => return encode_jpeg(img),
+        ConvertTarget::Jpg => {
+            check_side(img, JPEG_MAX_SIDE, to)?;
+            return encode_jpeg(img);
+        }
         ConvertTarget::Ico => return encode_ico(img),
         ConvertTarget::Pdf => return Err("ảnh lẻ không ghi ra PDF".into()),
         ConvertTarget::Png => match img.color() {
@@ -309,6 +343,7 @@ fn encode(img: &DynamicImage, to: ConvertTarget) -> Result<Vec<u8>, String> {
         },
         // Crate `image` chỉ mã hoá WEBP lossless.
         ConvertTarget::Webp => {
+            check_side(img, WEBP_MAX_SIDE, to)?;
             let img = if img.has_alpha() {
                 DynamicImage::ImageRgba8(img.to_rgba8())
             } else {
@@ -320,7 +355,7 @@ fn encode(img: &DynamicImage, to: ConvertTarget) -> Result<Vec<u8>, String> {
             DynamicImage::ImageRgb8(flatten(img)).write_with_encoder(BmpEncoder::new(&mut out))
         }
     };
-    result.map_err(|e| format!("không mã hoá được {}: {e}", to.label()))?;
+    result.map_err(|e| format!("không mã hoá được {}: {}", to.label(), one_line(&e)))?;
     Ok(out)
 }
 
@@ -337,6 +372,7 @@ pub(crate) struct PdfImage {
 
 impl PdfImage {
     fn from_image(img: &DynamicImage) -> Result<Self, String> {
+        check_side(img, JPEG_MAX_SIDE, ConvertTarget::Pdf)?;
         Ok(Self {
             jpeg: encode_jpeg(img)?,
             width: img.width(),
@@ -1003,6 +1039,49 @@ mod tests {
         assert_eq!(
             report.summary,
             "Không chuyển được file nào sang JPG. Lỗi: hong.png — file ảnh hỏng hoặc sai định dạng."
+        );
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    /// Phần đầu của một file BMP 24 bit cỡ `w`×`h`, không có dữ liệu điểm ảnh.
+    fn bmp_header(w: i32, h: i32) -> Vec<u8> {
+        let mut b = b"BM".to_vec();
+        for v in [54u32, 0, 54, 40] {
+            b.extend_from_slice(&v.to_le_bytes());
+        }
+        b.extend_from_slice(&w.to_le_bytes());
+        b.extend_from_slice(&h.to_le_bytes());
+        b.extend_from_slice(&1u16.to_le_bytes());
+        b.extend_from_slice(&24u16.to_le_bytes());
+        b.extend_from_slice(&[0; 24]);
+        b
+    }
+
+    #[test]
+    fn oversized_images_fail_cleanly() {
+        let dir = temp_dir("oversized");
+        // File 54 byte khai báo ảnh 20000×10000 (cần 600 MB): báo lỗi, không cấp phát.
+        // Khai báo 60000×60000 thì trước đây app xin 10,8 GB RAM rồi tắt ngang.
+        let bomb = dir.join("bom.bmp");
+        fs::write(&bomb, bmp_header(20_000, 10_000)).unwrap();
+        let report = run(&[bomb.to_string_lossy().into_owned()], ConvertTarget::Png);
+        assert_eq!(report.errors, ["bom.bmp — ảnh quá lớn"]);
+
+        // Vượt cỡ tối đa của WEBP / JPG: lời báo tiếng Việt, một dòng.
+        let wide = save(&dir, "rong.png", &solid(16_385, 1));
+        let report = run(std::slice::from_ref(&wide), ConvertTarget::Webp);
+        assert_eq!(
+            report.errors,
+            ["rong.png — ảnh 16385×1 px quá lớn cho WEBP (mỗi cạnh tối đa 16384 px)"]
+        );
+        assert!(!report.summary.contains('\n'), "{}", report.summary);
+        let ok = save(&dir, "vua.png", &solid(16_384, 1));
+        assert!(run(&[ok], ConvertTarget::Webp).errors.is_empty());
+
+        let page = PdfImage::from_image(&solid(65_536, 1)).unwrap_err();
+        assert_eq!(
+            page,
+            "ảnh 65536×1 px quá lớn cho PDF (mỗi cạnh tối đa 65535 px)"
         );
         let _ = fs::remove_dir_all(&dir);
     }
