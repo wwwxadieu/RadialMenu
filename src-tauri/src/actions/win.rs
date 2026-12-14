@@ -314,8 +314,7 @@ unsafe fn selection_of(provider: &IServiceProvider) -> windows::core::Result<Vec
 /// File đang chọn trong cửa sổ File Explorer `target` (HWND gốc dưới điểm nhấn),
 /// hoặc trên Desktop nếu `target` là màn hình nền.
 pub fn selected_files(target: Option<isize>) -> Result<Vec<String>, String> {
-    const NOT_EXPLORER: &str =
-        "Mở bằng chỉ dùng được với file trong File Explorer hoặc trên Desktop";
+    const NOT_EXPLORER: &str = "chỉ dùng được với file trong File Explorer hoặc trên Desktop";
     let root = target.map(|t| HWND(t as *mut c_void)).ok_or(NOT_EXPLORER)?;
     let class = class_of(root);
     let fail = |e: windows::core::Error| format!("không đọc được file đang chọn: {e}");

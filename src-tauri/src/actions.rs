@@ -4,7 +4,8 @@ use std::process::Command;
 use std::sync::mpsc::{self, Sender};
 use std::time::Duration;
 
-use crate::profiles::Action;
+use crate::convert::{self, Report};
+use crate::profiles::{Action, ConvertTarget};
 
 /// Nghỉ giữa các bước của một chuỗi để app kịp phản ứng.
 const STEP_GAP: Duration = Duration::from_millis(40);
@@ -27,19 +28,52 @@ pub struct Outcome {
     pub result: Result<(), String>,
 }
 
+/// Kết quả một lần Chuyển đổi. Việc chuyển chạy nền nên báo về sau, tách khỏi `Outcome`.
+pub struct Converted {
+    pub label: String,
+    pub report: Report,
+}
+
+/// Việc giao cho thread chuyển đổi: file đã lấy sẵn từ Explorer.
+struct ConvertJob {
+    label: String,
+    files: Vec<String>,
+    to: ConvertTarget,
+}
+
 pub struct Executor {
     tx: Sender<Job>,
 }
 
 impl Executor {
-    pub fn start(report: impl Fn(Outcome) + Send + 'static) -> Self {
+    /// `report` nhận kết quả từng lệnh; `converted` nhận kết quả các lần Chuyển đổi
+    /// (chạy trên thread riêng vì PDF nhiều trang có thể mất vài giây).
+    pub fn start(
+        report: impl Fn(Outcome) + Send + 'static,
+        converted: impl Fn(Converted) + Send + 'static,
+    ) -> Self {
+        let (convert_tx, convert_rx) = mpsc::channel::<ConvertJob>();
+        std::thread::Builder::new()
+            .name("radial-convert".into())
+            .spawn(move || {
+                convert::init_thread();
+                for job in convert_rx {
+                    let report = convert::run(&job.files, job.to);
+                    converted(Converted {
+                        label: job.label,
+                        report,
+                    });
+                }
+            })
+            .expect("không tạo được thread radial-convert");
+
         let (tx, rx) = mpsc::channel::<Job>();
         std::thread::Builder::new()
             .name("radial-actions".into())
             .spawn(move || {
                 platform::init_thread();
                 for job in rx {
-                    let result = execute(&job);
+                    let result = execute(&job, &convert_tx);
                     report(Outcome {
                         label: job.label,
                         result,
@@ -55,33 +89,83 @@ impl Executor {
     }
 }
 
-fn execute(job: &Job) -> Result<(), String> {
-    if job.click_first {
-        // Click cũng kích hoạt cửa sổ, nên không cần bước kích hoạt riêng.
-        platform::click_at(job.origin.0, job.origin.1);
-    } else if job.action.needs_focus() {
-        if let Some(hwnd) = job.target {
-            platform::activate(hwnd);
+fn execute(job: &Job, convert: &Sender<ConvertJob>) -> Result<(), String> {
+    match &job.action {
+        // Lệnh làm việc với file đang chọn tự quyết định có click hay không.
+        Action::OpenWith { app } => {
+            let files = selected_files(job)?;
+            open_with(job.target, app.as_deref(), &files)
+        }
+        Action::Convert { to } => {
+            // Lấy danh sách file ở đây (cần COM với Explorer), chuyển ở thread riêng.
+            let files = selected_files(job)?;
+            convert
+                .send(ConvertJob {
+                    label: job.label.clone(),
+                    files,
+                    to: *to,
+                })
+                .map_err(|_| "thread chuyển đổi đã dừng".to_string())
+        }
+        _ => {
+            if job.click_first {
+                // Click cũng kích hoạt cửa sổ, nên không cần bước kích hoạt riêng.
+                platform::click_at(job.origin.0, job.origin.1);
+            } else if job.action.needs_focus() {
+                if let Some(hwnd) = job.target {
+                    platform::activate(hwnd);
+                }
+            }
+            perform(&job.action)
         }
     }
-    if let Action::OpenWith { app } = &job.action {
-        if job.click_first {
-            // Chờ Explorer chọn xong file vừa được click.
-            std::thread::sleep(Duration::from_millis(120));
-        }
-        return open_with(job.target, app.as_deref());
-    }
-    perform(&job.action)
 }
 
-/// Mở file đang chọn trong cửa sổ File Explorer `target` (hoặc trên Desktop).
-fn open_with(target: Option<isize>, app: Option<&str>) -> Result<(), String> {
-    let files = platform::selected_files(target)?;
+/// Đã chọn sẵn từ chừng này file trở lên thì không click nữa.
+const KEEP_SELECTION: usize = 2;
+
+/// File đang chọn trong cửa sổ File Explorer `job.target` (hoặc trên Desktop).
+fn selected_files(job: &Job) -> Result<Vec<String>, String> {
+    pick_files(
+        job.click_first,
+        || platform::selected_files(job.target),
+        || {
+            platform::click_at(job.origin.0, job.origin.1);
+            // Chờ Explorer chọn xong file vừa được click.
+            std::thread::sleep(Duration::from_millis(120));
+        },
+    )
+}
+
+/// Lấy danh sách file đang chọn bằng `read`, click (`click`) trước nếu cần.
+///
+/// Click trái lên một file làm Explorer bỏ hết lựa chọn cũ và chỉ chọn file đó, nên nếu
+/// người dùng đã chọn sẵn nhiều file (để gộp ảnh → PDF, chuyển cả loạt, mở nhiều file)
+/// thì click sẽ làm mất chúng. Vì vậy đọc lựa chọn trước: có từ 2 file trở lên thì dùng
+/// luôn, không click. Chưa chọn gì hoặc chỉ 1 file (có thể không phải file dưới con trỏ)
+/// thì click để chọn file dưới con trỏ rồi đọc lại.
+fn pick_files(
+    click_first: bool,
+    mut read: impl FnMut() -> Result<Vec<String>, String>,
+    click: impl FnOnce(),
+) -> Result<Vec<String>, String> {
+    if click_first {
+        match read() {
+            Ok(files) if files.len() >= KEEP_SELECTION => return Ok(files),
+            _ => click(),
+        }
+    }
+    let files = read()?;
     if files.is_empty() {
         return Err("chưa chọn file nào trong File Explorer hoặc trên Desktop".into());
     }
+    Ok(files)
+}
+
+/// Mở các file đã chọn bằng `app`, hoặc hiện hộp thoại chọn app cho file đầu tiên.
+fn open_with(target: Option<isize>, app: Option<&str>, files: &[String]) -> Result<(), String> {
     match app {
-        Some(app) => platform::launch_with(&expand_env(app.trim()), &files),
+        Some(app) => platform::launch_with(&expand_env(app.trim()), files),
         None => platform::open_with_dialog(target, &files[0]),
     }
 }
@@ -118,7 +202,7 @@ fn perform(action: &Action) -> Result<(), String> {
         // Mở cài đặt và menu con do app xử lý, không phải hành động gửi vào app khác.
         Action::Settings | Action::Submenu { .. } => Ok(()),
         // Cần cửa sổ đích, xử lý ở `execute`; tới được đây (trong chuỗi bước) thì bỏ qua.
-        Action::OpenWith { .. } => Ok(()),
+        Action::OpenWith { .. } | Action::Convert { .. } => Ok(()),
         Action::Wait { ms } => {
             std::thread::sleep(Duration::from_millis((*ms).min(MAX_WAIT_MS)));
             Ok(())
@@ -215,6 +299,38 @@ mod platform {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn keeps_multi_selection_instead_of_clicking() {
+        let list =
+            |names: &[&str]| -> Vec<String> { names.iter().map(|s| s.to_string()).collect() };
+        let clicked = std::cell::Cell::new(false);
+        let click = || clicked.set(true);
+
+        // Đã chọn 3 file: dùng luôn, không click.
+        let three = list(&["a.png", "b.png", "c.png"]);
+        let got = pick_files(true, || Ok(three.clone()), click).unwrap();
+        assert_eq!((got, clicked.get()), (three, false));
+
+        // Chỉ 1 file (hoặc chưa chọn gì): click rồi đọc lại.
+        let mut reads = vec![list(&["d.png"]), list(&["c.png"])].into_iter();
+        let got = pick_files(true, || Ok(reads.next().unwrap()), click).unwrap();
+        assert_eq!((got, clicked.replace(false)), (list(&["c.png"]), true));
+        let mut reads = vec![vec![], list(&["c.png"])].into_iter();
+        assert!(pick_files(true, || Ok(reads.next().unwrap()), click).is_ok());
+        assert!(clicked.replace(false));
+
+        // Lần đọc đầu lỗi: vẫn click rồi thử lại; lỗi lần sau thì báo ra.
+        let err = pick_files(true, || Err("không phải Explorer".to_string()), click);
+        assert_eq!(err.unwrap_err(), "không phải Explorer");
+        assert!(clicked.replace(false));
+
+        // Không bật click trước: đọc một lần, không click.
+        let got = pick_files(false, || Ok(list(&["x.pdf"])), click).unwrap();
+        assert_eq!((got, clicked.get()), (list(&["x.pdf"]), false));
+        let empty = pick_files(false, || Ok(Vec::new()), click).unwrap_err();
+        assert!(empty.starts_with("chưa chọn file nào"));
+    }
 
     #[test]
     fn env_expansion() {

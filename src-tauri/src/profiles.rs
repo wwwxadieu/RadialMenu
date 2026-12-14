@@ -63,9 +63,50 @@ pub enum Action {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         app: Option<String>,
     },
+    /// Chuyển file đang chọn trong File Explorer hoặc trên Desktop sang định dạng `to`
+    /// (ảnh ↔ ảnh, gộp ảnh thành PDF, PDF thành ảnh). Chạy nền, xong thì hiện thông báo.
+    Convert { to: ConvertTarget },
     /// Menu con: thêm tối đa 8 lệnh nữa, mở bằng cách kéo qua mép menu ở góc này
     /// hoặc nhả chuột ở góc này rồi bấm chọn. Không lồng thêm menu con bên trong.
     Submenu { slots: Vec<Slot> },
+}
+
+/// Định dạng đích của lệnh Chuyển đổi.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ConvertTarget {
+    Png,
+    Jpg,
+    Webp,
+    Bmp,
+    Ico,
+    Pdf,
+}
+
+impl ConvertTarget {
+    /// Phần mở rộng của file ra, không có dấu chấm.
+    pub fn ext(self) -> &'static str {
+        match self {
+            Self::Png => "png",
+            Self::Jpg => "jpg",
+            Self::Webp => "webp",
+            Self::Bmp => "bmp",
+            Self::Ico => "ico",
+            Self::Pdf => "pdf",
+        }
+    }
+
+    /// Tên định dạng hiện cho người dùng: `JPG`, `PNG`…
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Png => "PNG",
+            Self::Jpg => "JPG",
+            Self::Webp => "WEBP",
+            Self::Bmp => "BMP",
+            Self::Ico => "ICO",
+            Self::Pdf => "PDF",
+        }
+    }
 }
 
 impl Action {
@@ -109,6 +150,10 @@ impl Action {
                 format!("mở bằng {name}")
             }
             Action::OpenWith { app: None } => "chọn app để mở".into(),
+            Action::Convert {
+                to: ConvertTarget::Pdf,
+            } => "ảnh → PDF".into(),
+            Action::Convert { to } => format!("sang {}", to.label()),
             Action::Submenu { slots } => format!("{} lệnh ›", slots.len()),
         }
     }
@@ -140,6 +185,7 @@ impl Action {
             | Action::Wait { .. }
             | Action::Settings
             | Action::OpenWith { .. }
+            | Action::Convert { .. }
             | Action::Submenu { .. } => false,
         }
     }
@@ -293,6 +339,7 @@ fn validate_action(action: &Action, depth: u8) -> Result<(), String> {
     match action {
         Action::Submenu { .. } => Err("menu con không dùng trong chuỗi bước".into()),
         Action::OpenWith { .. } if depth > 0 => Err("Mở bằng không dùng trong chuỗi bước".into()),
+        Action::Convert { .. } if depth > 0 => Err("Chuyển đổi không dùng trong chuỗi bước".into()),
         Action::OpenWith { app: Some(app) } if app.trim().is_empty() => {
             Err("cần nhập chương trình để mở file".into())
         }
@@ -952,6 +999,68 @@ mod tests {
             steps: vec![dialog],
         };
         assert!(validate_action(&in_sequence, 0).is_err());
+    }
+
+    #[test]
+    fn convert_json_describe_and_rules() {
+        let jpg: Action = serde_json::from_str(r#"{"type":"convert","to":"jpg"}"#).unwrap();
+        assert_eq!(
+            jpg,
+            Action::Convert {
+                to: ConvertTarget::Jpg
+            }
+        );
+        assert_eq!(
+            serde_json::to_string(&jpg).unwrap(),
+            r#"{"type":"convert","to":"jpg"}"#
+        );
+        assert_eq!(jpg.describe(), "sang JPG");
+        let pdf = Action::Convert {
+            to: ConvertTarget::Pdf,
+        };
+        assert_eq!(pdf.describe(), "ảnh → PDF");
+        assert!(pdf.describe().chars().count() <= 13, "vừa ô giữa menu");
+        for (text, to) in [
+            ("png", ConvertTarget::Png),
+            ("webp", ConvertTarget::Webp),
+            ("bmp", ConvertTarget::Bmp),
+            ("ico", ConvertTarget::Ico),
+            ("pdf", ConvertTarget::Pdf),
+        ] {
+            let json = format!(r#"{{"type":"convert","to":"{text}"}}"#);
+            let back: Action = serde_json::from_str(&json).unwrap();
+            assert_eq!(back, Action::Convert { to });
+            assert_eq!(to.ext(), text);
+        }
+        assert!(serde_json::from_str::<Action>(r#"{"type":"convert","to":"JPG"}"#).is_err());
+        assert!(serde_json::from_str::<Action>(r#"{"type":"convert"}"#).is_err());
+        assert!(!jpg.needs_focus());
+
+        // Dùng được ở vòng chính và trong menu con, không dùng trong chuỗi bước.
+        assert!(validate_action(&jpg, 0).is_ok());
+        let in_sequence = Action::Sequence {
+            steps: vec![keys_of(&["F2"]), jpg.clone()],
+        };
+        assert_eq!(
+            validate_action(&in_sequence, 0).unwrap_err(),
+            "Chuyển đổi không dùng trong chuỗi bước"
+        );
+        let mut p = explorer_profile();
+        p.slots[0] = slot_click(
+            DirName::N,
+            "Chuyển đổi",
+            "convert",
+            Action::Submenu {
+                slots: vec![
+                    slot_click(DirName::N, "Sang JPG", "image", jpg),
+                    slot_click(DirName::S, "Ảnh → PDF", "file", pdf),
+                ],
+            },
+        );
+        let p = p.validated().unwrap();
+        assert_eq!(p.sub_slot(0, 4).unwrap().action.describe(), "ảnh → PDF");
+        let back: Profile = serde_json::from_str(&serde_json::to_string(&p).unwrap()).unwrap();
+        assert_eq!(back, p);
     }
 
     #[test]
