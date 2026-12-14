@@ -431,8 +431,10 @@ fn handle_effect(app: &AppHandle, effect: Effect) {
                 .then(|| backdrop::capture(0, x, y, disc, scale))
                 .flatten();
 
+            let clipboard = foreground::clipboard_has_data();
             let ctx = Context {
-                clipboard: foreground::clipboard_has_data(),
+                clipboard,
+                pasting: actions::copy_paste_pasting(clipboard),
             };
             let seq = overlay::show(app, x, y, scale);
             *state.pending_frame.lock().unwrap() = Some((seq, received));

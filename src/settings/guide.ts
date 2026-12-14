@@ -167,6 +167,12 @@ export function guidePage(host: PageHost): HTMLElement {
           h("b", null, "Đổi định dạng file: "),
           "kéo menu con “Chuyển đổi” từ Thư viện lệnh vào bộ File Explorer (hoặc Desktop), rồi kéo menu trên một file để đổi PNG sang JPG, ảnh sang PDF hay PDF thành ảnh. File mới nằm ngay cạnh file gốc, xong thì Windows hiện thông báo.",
         ),
+        h(
+          "li",
+          null,
+          h("b", null, "Sao chép rồi Dán chung một góc: "),
+          "trong File Explorer và trên Desktop, góc Tây là Sao chép; sao chép xong, góc đó thành Dán để bạn sang thư mục khác dán, dán xong lại về Sao chép. Muốn dùng ở bộ lệnh khác thì kéo “Sao chép / Dán” từ Thư viện lệnh.",
+        ),
         h("li", null, h("b", null, "Tạm tắt menu tròn: "), "gạt “Bật menu” ở góc dưới bên trái, hoặc chuột phải vào icon Radial Menu dưới khay hệ thống."),
         h("li", null, h("b", null, "Đổi màu, tông sáng tối và kích thước menu "), "trong ", link("Giao diện", "appearance"), "."),
       ),

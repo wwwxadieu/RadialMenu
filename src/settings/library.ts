@@ -43,6 +43,7 @@ export const LIBRARY: Group[] = [
       hk("Sao chép", "copy", "Ctrl", "C"),
       hk("Cắt", "scissors", "Ctrl", "X"),
       hk("Dán", "paste", "Ctrl", "V"),
+      { label: "Sao chép / Dán", icon: "copy", action: { type: "copyPaste" } },
       hk("Hoàn tác", "undo", "Ctrl", "Z"),
       hk("Làm lại", "redo", "Ctrl", "Y"),
       hk("Chọn tất cả", "textCursor", "Ctrl", "A"),
@@ -202,6 +203,8 @@ export function presetHint(a: Action): string {
       return a.url;
     case "settings":
       return "Mở cài đặt";
+    case "copyPaste":
+      return `${prettyChord(["Ctrl", "C"])}, rồi ${prettyChord(["Ctrl", "V"])}`;
     case "openWith":
       return a.app ? `mở bằng ${a.app.replace(/\.exe$/i, "")}` : "hỏi chọn app";
     case "convert":

@@ -132,6 +132,7 @@ Mỗi góc trong profile:
 | `sequence` | `steps` | danh sách các hành động trên, chạy lần lượt |
 | `wait` | `ms` | chỉ dùng trong `sequence`, tối đa 5000 |
 | `settings` | (không có) | mở cửa sổ cài đặt; không dùng trong `sequence` |
+| `copyPaste` | (không có) | lượt Sao chép gửi Ctrl+C (có `clickFirst` thì click trước, trừ khi đang chọn sẵn từ 2 file trong cửa sổ đang dùng), lượt sau gửi Ctrl+V (không click) rồi về Sao chép. Lượt nằm trong bộ nhớ (`actions::PASTE_NEXT`), mở lại app thì về Sao chép; clipboard trống thì luôn là Sao chép. Menu tự hiện "Sao chép"/"Dán" và icon theo lượt (`ring_view`). Không dùng trong `sequence` |
 | `openWith` | `app` (bỏ trống = hộp thoại Open with) | mở file đang chọn trong File Explorer/Desktop; đọc vùng chọn qua `IShellWindows` → `IFolderView`; không dùng trong `sequence` |
 | `convert` | `to`: `png`, `jpg`, `webp`, `bmp`, `ico` hoặc `pdf` | `{ "type": "convert", "to": "jpg" }`; chuyển file đang chọn trong File Explorer/Desktop (cùng cách đọc vùng chọn như `openWith`), xem [Chuyển đổi file](#chuyển-đổi-file); không dùng trong `sequence`, dùng được trong `submenu` |
 | `submenu` | `slots` | danh sách góc như của profile, không lồng thêm `submenu`; không dùng trong `sequence` |
@@ -185,7 +186,7 @@ App đã cài hỏi `https://github.com/wwwxadieu/RadialMenu/releases/latest/dow
 2. Thêm ứng dụng Notepad từ danh sách app đang mở, đặt Ctrl+S cho một góc, lưu, thử trong Notepad.
 3. Xoá tên một góc rồi Lưu: thanh lưu báo lỗi đúng góc, bản xem trước nhảy tới góc đó.
 4. Giao diện: đổi sang tông Sáng, màu cam và kích thước 120%, menu tròn đổi theo ở lần mở sau.
-5. Clipboard trống (vừa khởi động máy, hoặc Win+V › Xoá tất cả): góc Dán trong Explorer mờ, không chạy; copy một file thì sáng lại.
+5. Clipboard trống (vừa khởi động máy, hoặc Win+V › Xoá tất cả): một góc Dán (Ctrl+V) đặt trong bộ nào đó mờ, không chạy; copy một file thì sáng lại. Góc Sao chép / Dán thì không mờ mà hiện Sao chép.
 6. Giữa menu hiện icon thật của Notepad, Chrome…; trên Desktop vẫn là icon màn hình.
 7. Mở menu rồi kéo vụt ra xa: menu đóng, nhả chuột không chạy gì. Nhấn, vụt, nhả thật nhanh vẫn chọn được góc.
 8. Bật Chạy cùng Windows (ở bản cài đặt), đăng xuất rồi vào lại: app nằm dưới khay, không mở cửa sổ.
@@ -199,3 +200,8 @@ App đã cài hỏi `https://github.com/wwwxadieu/RadialMenu/releases/latest/dow
     - Chọn lại file dưới con trỏ: chọn sẵn đúng 1 ảnh A, kéo menu trên ảnh B khác, chọn Sang JPG: B được chuyển (cú click chọn lại B). Chọn sẵn 2 ảnh rồi kéo menu trên ảnh thứ ba: chuyển 2 ảnh đã chọn, vùng chọn không đổi. Mở bằng cũng vậy.
     - PDF nhiều trang → ảnh: dùng "PDF → ảnh PNG" trên file PDF. Có thư mục cùng tên chứa `<tên> - trang 01.png`, `… - trang 02.png`…, ảnh nét (150 DPI). PDF 1 trang thì ra thẳng `<tên>.png` cạnh file. Trong lúc chuyển PDF dài, menu vẫn mở và chạy lệnh khác bình thường.
     - File không hỗ trợ: chọn cùng lúc một ảnh PNG và file `.heic` (hoặc `.docx`), chọn Sang PNG/JPG. Ảnh vẫn được chuyển, thông báo có dạng "Đã chuyển 1/2 file sang JPG. Lỗi: … — chưa hỗ trợ định dạng HEIC.", Nhật ký có dòng lỗi. Chọn một thư mục: bị bỏ qua. Không chọn gì (kéo menu ở chỗ trống trong thư mục): chỉ có lỗi "chưa chọn file nào…" trong Nhật ký, không có thông báo. PDF → ICO báo lỗi "PDF không chuyển được sang ICO".
+14. Sao chép / Dán (bộ File Explorer mặc định, góc Tây):
+    - Kéo menu trên một file, góc Tây ghi Sao chép: chọn, file được chép. Mở menu ở thư mục khác: góc Tây ghi Dán (icon dán, giữa menu ghi Ctrl+V); chọn, file được dán. Mở lại: góc Tây về Sao chép.
+    - Chọn sẵn 3 file rồi kéo menu trên một file trong số đó, chọn Sao chép: dán ra đủ 3 file.
+    - Đang ở lượt Dán thì xoá clipboard (Win+V › Xoá tất cả): góc Tây về Sao chép.
+    - Nâng cấp từ 0.4.0: explorer.json và desktop.json chưa sửa hai góc Sao chép/Dán thì được gộp, góc Đông trống; đã sửa một trong hai góc thì giữ nguyên.

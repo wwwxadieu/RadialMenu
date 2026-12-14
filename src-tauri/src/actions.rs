@@ -1,11 +1,12 @@
 //! Chạy hành động của một góc menu, trên một thread riêng để không chặn app.
 
 use std::process::Command;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Sender};
 use std::time::Duration;
 
 use crate::convert::{self, Report};
-use crate::profiles::{Action, ConvertTarget};
+use crate::profiles::{Action, ConvertTarget, COPY_KEYS, PASTE_KEYS};
 
 /// Nghỉ giữa các bước của một chuỗi để app kịp phản ứng.
 const STEP_GAP: Duration = Duration::from_millis(40);
@@ -130,6 +131,7 @@ fn execute(job: &Job, convert: &Sender<ConvertJob>) -> Result<(), String> {
                 })
                 .map_err(|_| "thread chuyển đổi đã dừng".to_string())
         }
+        Action::CopyPaste => copy_paste(job),
         _ => {
             if job.click_first {
                 // Click cũng kích hoạt cửa sổ, nên không cần bước kích hoạt riêng.
@@ -142,6 +144,44 @@ fn execute(job: &Job, convert: &Sender<ConvertJob>) -> Result<(), String> {
             perform(&job.action)
         }
     }
+}
+
+/// Góc Sao chép / Dán: `true` = lượt sau là Dán. Chỉ đổi khi lệnh chạy được; mở lại app
+/// thì về Sao chép.
+static PASTE_NEXT: AtomicBool = AtomicBool::new(false);
+
+/// Góc Sao chép / Dán đang ở lượt Dán không. Clipboard trống thì không có gì để dán,
+/// góc đó làm lại việc Sao chép.
+pub fn copy_paste_pasting(clipboard: bool) -> bool {
+    clipboard && PASTE_NEXT.load(Ordering::Relaxed)
+}
+
+/// Chạy góc Sao chép / Dán theo lượt rồi đổi lượt.
+fn copy_paste(job: &Job) -> Result<(), String> {
+    let pasting = copy_paste_pasting(crate::foreground::clipboard_has_data());
+    if pasting {
+        // Dán vào chỗ đang mở: không click (click lên file chỉ làm đổi vùng chọn).
+        if let Some(hwnd) = job.target {
+            platform::activate(hwnd);
+        }
+    } else if job.click_first && !keeps_selection(job) {
+        platform::click_at(job.origin.0, job.origin.1);
+    } else if let Some(hwnd) = job.target {
+        platform::activate(hwnd);
+    }
+    let keys = if pasting { PASTE_KEYS } else { COPY_KEYS };
+    perform(&Action::Hotkey {
+        keys: keys.map(String::from).to_vec(),
+    })?;
+    PASTE_NEXT.store(!pasting, Ordering::Relaxed);
+    Ok(())
+}
+
+/// Đang chọn sẵn nhiều file trong cửa sổ Explorer người dùng đang dùng: giữ nguyên vùng
+/// chọn, không click (click sẽ chỉ chọn lại một file). Xem `pick_files`.
+fn keeps_selection(job: &Job) -> bool {
+    platform::is_foreground(job.target)
+        && platform::selected_files(job.target).is_ok_and(|f| f.len() >= KEEP_SELECTION)
 }
 
 /// Đã chọn sẵn từ chừng này file trở lên thì không click nữa.
@@ -233,7 +273,8 @@ fn perform(action: &Action) -> Result<(), String> {
         // Mở cài đặt và menu con do app xử lý, không phải hành động gửi vào app khác.
         Action::Settings | Action::Submenu { .. } => Ok(()),
         // Cần cửa sổ đích, xử lý ở `execute`; tới được đây (trong chuỗi bước) thì bỏ qua.
-        Action::OpenWith { .. } | Action::Convert { .. } => Ok(()),
+        // Lệnh có trạng thái hay làm việc với file: không dùng trong chuỗi bước (bị chặn khi lưu).
+        Action::OpenWith { .. } | Action::Convert { .. } | Action::CopyPaste => Ok(()),
         Action::Wait { ms } => {
             std::thread::sleep(Duration::from_millis((*ms).min(MAX_WAIT_MS)));
             Ok(())

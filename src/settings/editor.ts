@@ -477,7 +477,8 @@ export class ProfileEditor {
       h("div", { class: "field" }, h("label", { for: "slot-label" }, "Tên hiển thị"), h("div", { class: "label-row" }, iconBtn, label)),
       types,
       actionFields(slot.action, host),
-      h("div", { class: "checks" }, click, clip),
+      // Góc Sao chép / Dán tự lo lượt Dán khi clipboard trống (về Sao chép), nên không cần ô này.
+      h("div", { class: "checks" }, click, slot.action.type === "copyPaste" ? null : clip),
       h("div", { class: "slot-foot" }, this.clearButton(slots, slot)),
     );
   }

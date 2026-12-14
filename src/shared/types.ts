@@ -13,6 +13,7 @@ export type Action =
   | { type: "sequence"; steps: Action[] }
   | { type: "wait"; ms: number }
   | { type: "settings" }
+  | { type: "copyPaste" }
   | { type: "openWith"; app?: string }
   | { type: "convert"; to: ConvertTarget }
   | { type: "submenu"; slots: Slot[] };

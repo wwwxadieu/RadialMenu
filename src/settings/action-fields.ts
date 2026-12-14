@@ -18,6 +18,7 @@ export const TOP_TYPES: ReadonlyArray<readonly [ActionType, string]> = [
   ["text", "Gõ văn bản"],
   ["sequence", "Chuỗi bước"],
   ["settings", "Mở cài đặt"],
+  ["copyPaste", "Sao chép / Dán"],
   ["openWith", "Mở bằng"],
   ["convert", "Chuyển đổi"],
   ["submenu", "Menu con"],
@@ -60,6 +61,7 @@ export function defaultAction(type: ActionType): Action {
     case "wait":
       return { type, ms: 150 };
     case "settings":
+    case "copyPaste":
       return { type };
     case "openWith":
       return { type, app: "" };
@@ -396,6 +398,14 @@ export function actionFields(action: Action, host: ActionHost, compact = false):
       return compact ? h("p", { class: "hint" }, "Không lồng chuỗi bước vào nhau.") : sequenceFields(action, host);
     case "settings":
       return h("p", { class: "hint" }, "Mở cửa sổ cài đặt này của Radial Menu. Không cần nhập gì thêm.");
+    case "copyPaste":
+      return h(
+        "p",
+        { class: "hint" },
+        "Một góc làm hai việc: lần đầu Sao chép (Ctrl+C), menu đổi góc này thành Dán (Ctrl+V); dán xong lại về Sao chép. ",
+        "Menu tự hiện chữ và biểu tượng theo lượt. Clipboard trống thì luôn là Sao chép. ",
+        "Muốn dán thêm lần nữa thì bấm Ctrl+V.",
+      );
     case "openWith":
       return openWithFields(action, host);
     case "convert":

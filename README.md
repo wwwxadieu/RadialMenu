@@ -33,10 +33,11 @@ Nhấp chuột phải bình thường (không kéo) vẫn ra menu gốc của Wi
 - **Bộ lệnh theo từng ứng dụng:** tự nhận ra ứng dụng nằm dưới con trỏ, kể cả cửa sổ đang nằm sau. Desktop và cửa sổ File Explorer có bộ lệnh khác nhau dù cùng là `explorer.exe`.
 - **Thư viện lệnh kéo thả:** hơn 70 lệnh soạn sẵn (Sao chép, Dán, Tab mới, Chụp vùng, Phát/Dừng nhạc…). Kéo một lệnh thả vào góc trên hình menu là xong, không cần tự nhập phím tắt.
 - **Menu con, nhiều hơn 8 lệnh:** một góc có thể là menu con chứa thêm 8 lệnh. Kéo vụt qua mép menu ở góc đó là vòng lệnh đổi sang menu con ngay tại chỗ; hoặc nhả chuột ở góc đó rồi di chuột và bấm chọn.
-- **9 loại hành động:** gửi phím tắt, chạy chương trình, mở URL hoặc thư mục, gõ một đoạn văn bản (có dấu tiếng Việt), chạy chuỗi nhiều bước, mở cài đặt của Radial Menu, mở file bằng app khác, đổi định dạng file, menu con.
+- **10 loại hành động:** gửi phím tắt, chạy chương trình, mở URL hoặc thư mục, gõ một đoạn văn bản (có dấu tiếng Việt), chạy chuỗi nhiều bước, mở cài đặt của Radial Menu, Sao chép / Dán chung một góc, mở file bằng app khác, đổi định dạng file, menu con.
 - **Mở bằng (Open with):** mở file đang chọn trong File Explorer hoặc trên Desktop bằng app bạn chỉ định (VS Code, Notepad, Photoshop…), hoặc hiện hộp thoại "Open with" của Windows. Thư viện có sẵn menu con "Mở bằng".
 - **Chuyển đổi file:** đổi file đang chọn sang PNG, JPG, WEBP, BMP hoặc ICO, gộp nhiều ảnh thành một file PDF, hoặc tách PDF thành ảnh từng trang. File mới nằm ngay cạnh file gốc, không ghi đè file nào; xong việc Windows hiện thông báo. Không cần cài thêm gì. Thư viện có sẵn menu con "Chuyển đổi".
 - **Chọn đúng thứ dưới con trỏ:** với Đổi tên, Xoá, Tới định nghĩa…, app click vào chỗ bạn nhấn trước rồi mới gửi phím, nên lệnh luôn áp vào đúng file hay đúng chữ.
+- **Sao chép và Dán chung một góc:** trong File Explorer và trên Desktop, góc Tây vừa là Sao chép vừa là Dán. Sao chép xong, góc đó thành Dán để bạn sang thư mục khác dán; dán xong lại về Sao chép.
 - **Góc Dán thông minh:** clipboard trống thì góc Dán mờ đi và không chọn được.
 - **Kính mờ thật:** nội dung phía sau menu được làm mờ như tấm kính, cùng hiệu ứng mở và đóng mượt.
 - **Icon thật của ứng dụng** ở giữa menu, để biết chắc mình đang dùng bộ lệnh nào.
@@ -57,6 +58,8 @@ Nhấp chuột phải bình thường (không kéo) vẫn ra menu gốc của Wi
 | <img src="docs/images/menu-submenu.png" alt="Menu con Cửa sổ đang mở tại chỗ với các lệnh Phóng to, Thu nhỏ, Xếp sang trái, Xếp sang phải"> | <img src="docs/images/settings-update.png" alt="Hộp thoại có bản mới với ghi chú phát hành và nút Cập nhật ngay"> |
 | **Đổi định dạng ngay trên file** | **Chọn định dạng đích trong cài đặt** |
 | <img src="docs/images/menu-convert.png" alt="Menu con Chuyển đổi mở trên một file ảnh trong File Explorer, góc Sang JPG đang sáng"> | <img src="docs/images/settings-convert.png" alt="Sửa góc Sang JPG trong menu con Chuyển đổi: loại hành động Chuyển đổi, ô chọn định dạng PNG, JPG, WEBP, BMP, ICO, PDF và lời gợi ý"> |
+| **Góc Tây đang là Sao chép** | **Sao chép xong: góc đó thành Dán** |
+| <img src="docs/images/menu-copypaste-copy.png" alt="Menu của File Explorer, góc Tây ghi Sao chép, giữa menu ghi Ctrl+C"> | <img src="docs/images/menu-copypaste-paste.png" alt="Cùng menu ở lượt sau, góc Tây ghi Dán, giữa menu ghi Ctrl+V"> |
 
 ## Tải về và cài đặt
 
@@ -95,8 +98,8 @@ Lần chạy đầu, app tạo sẵn 5 bộ lệnh. Hướng đọc theo la bàn
 | Bộ lệnh | Dùng cho | Bắc | Đông Bắc | Đông | Đông Nam | Nam | Tây Nam | Tây | Tây Bắc |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | **Trình duyệt** | Chrome, Edge, Firefox, Brave, Opera, Vivaldi | Tab mới | Tải lại | Tiến | Tìm trong trang | Đóng tab | Mở lại tab | Quay lại | Tab ẩn danh |
-| **File Explorer** | Cửa sổ File Explorer | Thư mục mới | Đổi tên | Dán | Mở Terminal | Xoá | Thuộc tính | Sao chép | Copy đường dẫn |
-| **Desktop** | Màn hình nền | Thư mục mới | Làm mới | Dán | Cài đặt Radial Menu | Xoá | Thuộc tính | Sao chép | Copy đường dẫn |
+| **File Explorer** | Cửa sổ File Explorer | Thư mục mới | Đổi tên | (trống) | Mở Terminal | Xoá | Thuộc tính | Sao chép / Dán | Copy đường dẫn |
+| **Desktop** | Màn hình nền | Thư mục mới | Làm mới | (trống) | Cài đặt Radial Menu | Xoá | Thuộc tính | Sao chép / Dán | Copy đường dẫn |
 | **Code editor** | VS Code, Cursor, Windsurf, VSCodium | Định dạng | Tới định nghĩa | Mở file nhanh | Terminal | Comment | Đổi tên biến | Chạy | Chia đôi |
 | **Mặc định** | Mọi ứng dụng khác | Chụp vùng | Clipboard | Cửa sổ kế | Hiện Desktop | Thu nhỏ | Khoá máy | Emoji | Tìm kiếm |
 
@@ -123,6 +126,7 @@ Có ba cách: bấm icon Radial Menu dưới khay hệ thống, chọn góc **C�
 | **Gõ văn bản** | Đoạn chữ sẽ được gõ vào (có xuống dòng, có dấu) | Trân trọng, … |
 | **Chuỗi bước** | Nhiều bước chạy lần lượt: phím tắt, gõ chữ, chờ, chạy lệnh, mở URL | Alt+D → gõ `wt -d .` → Enter |
 | **Mở cài đặt** | Không cần nhập gì | Mở cửa sổ cài đặt này |
+| **Sao chép / Dán** | Không cần nhập gì | Lần đầu Ctrl+C, góc đổi thành Dán; lần sau Ctrl+V rồi về lại Sao chép |
 | **Mở bằng** | Chương trình (tên như `notepad.exe`, `code` hoặc đường dẫn .exe), hoặc chọn "Hỏi mỗi lần" để hiện hộp thoại Open with | Mở file đang chọn bằng VS Code |
 | **Chuyển đổi** | Định dạng đích: PNG, JPG, WEBP, BMP, ICO hoặc PDF | Đổi ảnh PNG đang chọn sang JPG |
 | **Menu con** | Bấm **Mở menu con để sửa**, rồi đặt tối đa 8 lệnh như một vòng menu bình thường | Góc "Cửa sổ" chứa Phóng to, Thu nhỏ, Xếp trái, Xếp phải |

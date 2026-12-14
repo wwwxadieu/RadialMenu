@@ -54,6 +54,9 @@ pub enum Action {
     Sequence { steps: Vec<Action> },
     /// Chờ giữa các bước của một chuỗi, tối đa 5 giây.
     Wait { ms: u64 },
+    /// Một góc làm hai việc: lượt này Sao chép (Ctrl+C), lượt sau Dán (Ctrl+V), dán xong
+    /// lại về Sao chép. Menu hiện chữ, biểu tượng và phím theo lượt.
+    CopyPaste,
     /// Mở cửa sổ cài đặt của Radial Menu.
     Settings,
     /// Mở file đang chọn trong File Explorer hoặc trên Desktop bằng chương trình `app`
@@ -144,6 +147,11 @@ impl Action {
                 .join(" → "),
             Action::Wait { ms } => format!("chờ {ms} ms"),
             Action::Settings => "mở cài đặt".into(),
+            Action::CopyPaste => format!(
+                "{} / {}",
+                keys::pretty_chord(&COPY_KEYS.map(String::from)),
+                keys::pretty_chord(&PASTE_KEYS.map(String::from))
+            ),
             Action::OpenWith { app: Some(app) } => {
                 let name = app.rsplit(['\\', '/']).next().unwrap_or(app);
                 let name = name.strip_suffix(".exe").unwrap_or(name);
@@ -178,7 +186,7 @@ impl Action {
     /// Hành động gửi phím/chữ vào app, nên cần cửa sổ đích đang active.
     pub fn needs_focus(&self) -> bool {
         match self {
-            Action::Hotkey { .. } | Action::Text { .. } => true,
+            Action::Hotkey { .. } | Action::Text { .. } | Action::CopyPaste => true,
             Action::Sequence { steps } => steps.iter().any(Action::needs_focus),
             Action::Command { .. }
             | Action::Url { .. }
@@ -206,10 +214,16 @@ pub enum When {
 }
 
 /// Tình trạng máy lúc mở menu, để biết góc nào đang dùng được.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Context {
     pub clipboard: bool,
+    /// Góc Sao chép / Dán đang ở lượt Dán (đã sao chép bằng góc đó và clipboard còn dữ liệu).
+    pub pasting: bool,
 }
+
+/// Phím của góc Sao chép / Dán ở hai lượt.
+pub const COPY_KEYS: [&str; 2] = ["Ctrl", "C"];
+pub const PASTE_KEYS: [&str; 2] = ["Ctrl", "V"];
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -360,6 +374,7 @@ fn validate_action(action: &Action, depth: u8) -> Result<(), String> {
         }
         Action::Wait { ms } if *ms > 5_000 => Err("chờ tối đa 5000 ms".into()),
         Action::Settings if depth > 0 => Err("Mở cài đặt không dùng trong chuỗi bước".into()),
+        Action::CopyPaste if depth > 0 => Err("Sao chép / Dán không dùng trong chuỗi bước".into()),
         _ => Ok(()),
     }
 }
@@ -459,12 +474,26 @@ fn find_slot(slots: &[Slot], dir: usize) -> Option<&Slot> {
 fn ring_view(slots: &[Slot], ctx: &Context) -> Vec<Option<MenuSlot>> {
     (0..8)
         .map(|i| {
-            find_slot(slots, i).map(|s| MenuSlot {
-                label: s.label.clone(),
-                keys: s.action.describe(),
-                icon: s.icon.clone(),
-                unavailable: s.unavailable(ctx),
-                submenu: matches!(s.action, Action::Submenu { .. }),
+            find_slot(slots, i).map(|s| {
+                let mut view = MenuSlot {
+                    label: s.label.clone(),
+                    keys: s.action.describe(),
+                    icon: s.icon.clone(),
+                    unavailable: s.unavailable(ctx),
+                    submenu: matches!(s.action, Action::Submenu { .. }),
+                };
+                // Góc Sao chép / Dán hiện đúng việc nó sẽ làm ở lượt này.
+                if s.action == Action::CopyPaste {
+                    let (label, icon, keys) = if ctx.pasting {
+                        ("Dán", "paste", PASTE_KEYS)
+                    } else {
+                        ("Sao chép", "copy", COPY_KEYS)
+                    };
+                    view.label = label.into();
+                    view.icon = icon.into();
+                    view.keys = keys::pretty_chord(&keys.map(String::from));
+                }
+                view
             })
         })
         .collect()
@@ -645,7 +674,7 @@ fn write_profile(dir: &Path, p: &Profile) -> std::io::Result<()> {
 }
 
 /// Phiên bản hiện tại của bộ profile mặc định.
-pub const PROFILES_VERSION: u32 = 3;
+pub const PROFILES_VERSION: u32 = 4;
 
 /// Góc Đông Nam của Desktop: mở cài đặt Radial Menu (thay cho Mở Terminal từ bộ mặc định v3).
 fn settings_slot() -> Slot {
@@ -655,6 +684,36 @@ fn settings_slot() -> Slot {
         "settings",
         Action::Settings,
     )
+}
+
+/// Góc Tây của File Explorer và Desktop (bộ mặc định v4): một góc vừa Sao chép vừa Dán.
+/// Click trước để chọn file dưới con trỏ khi sao chép (lượt Dán thì không click).
+fn copy_paste_slot() -> Slot {
+    slot_click(DirName::W, "Sao chép / Dán", "copy", Action::CopyPaste)
+}
+
+/// Bộ mặc định v4: gộp hai góc Sao chép (Tây) và Dán (Đông) của File Explorer và
+/// Desktop thành một góc Sao chép / Dán ở Tây, góc Đông để trống. Chỉ khi người dùng
+/// chưa sửa hai góc đó.
+fn patch_copy_paste(dir: &Path, file: &str) -> Result<(), String> {
+    let path = dir.join(file);
+    let Ok(text) = fs::read_to_string(&path) else {
+        return Ok(());
+    };
+    let mut p: Profile = serde_json::from_str(&text).map_err(|e| format!("{file}: {e}"))?;
+    let old_copy = slot_click(DirName::W, "Sao chép", "copy", keys_of(&COPY_KEYS));
+    let old_paste = slot(DirName::E, "Dán", "paste", keys_of(&PASTE_KEYS));
+    let has = |s: &Slot| p.slots.contains(s);
+    if !has(&old_copy) || !has(&old_paste) {
+        return Ok(());
+    }
+    p.slots.retain(|s| *s != old_paste);
+    for s in &mut p.slots {
+        if *s == old_copy {
+            *s = copy_paste_slot();
+        }
+    }
+    write_profile(dir, &p).map_err(|e| format!("Không ghi được {file}: {e}"))
 }
 
 /// Bộ mặc định v3: góc Mở Terminal của Desktop thành Cài đặt Radial Menu,
@@ -718,6 +777,13 @@ pub fn migrate(dir: &Path, from_version: u32) -> (u32, Vec<String>) {
     if !empty && from_version < 3 {
         if let Err(e) = patch_desktop_settings(dir) {
             errors.push(e);
+        }
+    }
+    if !empty && from_version < 4 {
+        for file in ["explorer.json", "desktop.json"] {
+            if let Err(e) = patch_copy_paste(dir, file) {
+                errors.push(e);
+            }
         }
     }
     (PROFILES_VERSION.max(from_version), errors)
@@ -818,11 +884,10 @@ fn explorer_profile() -> Profile {
                 keys_of(&["Ctrl", "Shift", "N"]),
             ),
             slot_click(NE, "Đổi tên", "pencil", keys_of(&["F2"])),
-            slot(E, "Dán", "paste", keys_of(&["Ctrl", "V"])),
             slot(SE, "Mở Terminal", "terminal", terminal),
             slot_click(S, "Xoá", "trash", keys_of(&["Delete"])),
             slot_click(SW, "Thuộc tính", "info", keys_of(&["Alt", "Enter"])),
-            slot_click(W, "Sao chép", "copy", keys_of(&["Ctrl", "C"])),
+            copy_paste_slot(),
             slot_click(
                 NW,
                 "Copy đường dẫn",
@@ -962,7 +1027,10 @@ mod tests {
         let back: Profile = serde_json::from_str(&json).unwrap();
         assert_eq!(back, p);
 
-        let ctx = Context { clipboard: true };
+        let ctx = Context {
+            clipboard: true,
+            ..Context::default()
+        };
         let view = p.view(None, &ctx);
         assert!(view.slots[2].as_ref().unwrap().submenu);
         assert_eq!(view.slots[2].as_ref().unwrap().keys, "2 lệnh ›");
@@ -1104,8 +1172,11 @@ mod tests {
     #[test]
     fn defaults_cover_eight_directions_with_valid_keys() {
         for p in defaults() {
-            assert_eq!(p.slots.len(), 8, "{}", p.id);
-            for i in 0..8 {
+            // File Explorer và Desktop gộp Sao chép + Dán vào góc Tây, góc Đông để trống
+            // cho người dùng tự đặt lệnh (bộ mặc định v4).
+            let free = matches!(p.id.as_str(), "explorer" | "desktop").then(|| DirName::E.index());
+            assert_eq!(p.slots.len(), 8 - usize::from(free.is_some()), "{}", p.id);
+            for i in (0..8).filter(|i| Some(*i) != free) {
                 let s = p
                     .slot(i)
                     .unwrap_or_else(|| panic!("{} thiếu hướng {i}", p.id));
@@ -1244,9 +1315,15 @@ mod tests {
         assert!(p.slot(4).is_some());
         assert!(p.slot(0).is_none());
         assert_eq!(
-            p.view(Some("a.exe"), &Context { clipboard: true })
-                .slots
-                .len(),
+            p.view(
+                Some("a.exe"),
+                &Context {
+                    clipboard: true,
+                    ..Context::default()
+                }
+            )
+            .slots
+            .len(),
             8
         );
         assert_eq!(p.slot(4).unwrap().action.describe(), "example.com");
@@ -1343,11 +1420,17 @@ mod tests {
     #[test]
     fn paste_needs_clipboard() {
         let explorer = explorer_profile();
-        let paste = explorer.slot(DirName::E.index()).unwrap();
+        let paste = &slot(DirName::E, "Dán", "paste", keys_of(&PASTE_KEYS));
         assert!(paste.action.is_paste());
         assert_eq!(paste.condition(), When::Clipboard);
-        let empty = Context { clipboard: false };
-        let full = Context { clipboard: true };
+        let empty = Context {
+            clipboard: false,
+            ..Context::default()
+        };
+        let full = Context {
+            clipboard: true,
+            ..Context::default()
+        };
         assert_eq!(paste.unavailable(&empty), Some("Clipboard trống"));
         assert_eq!(paste.unavailable(&full), None);
         assert!(keys_of(&["shift", "Ins"]).is_paste());
@@ -1368,7 +1451,9 @@ mod tests {
         assert!(json.contains(r#""when":"always""#), "{json}");
         assert!(!serde_json::to_string(paste).unwrap().contains("when"));
 
-        let view = explorer.view(Some("explorer.exe"), &empty);
+        let mut with_paste = explorer.clone();
+        with_paste.slots.push(paste.clone());
+        let view = with_paste.view(Some("explorer.exe"), &empty);
         assert_eq!(
             view.slots[DirName::E.index()].as_ref().unwrap().unavailable,
             Some("Clipboard trống")
@@ -1388,6 +1473,118 @@ mod tests {
         if let Ok(path) = std::env::var("RADIAL_DUMP") {
             fs::write(path, serde_json::to_string_pretty(&defaults()).unwrap()).unwrap();
         }
+    }
+
+    #[test]
+    fn copy_paste_json_view_and_rules() {
+        let a = Action::CopyPaste;
+        let json = serde_json::to_string(&a).unwrap();
+        assert_eq!(json, r#"{"type":"copyPaste"}"#);
+        assert_eq!(serde_json::from_str::<Action>(&json).unwrap(), a);
+        assert!(a.needs_focus());
+        assert!(!a.is_paste(), "không bị làm mờ khi clipboard trống");
+
+        // Vòng chính và menu con thì được, trong chuỗi bước thì không.
+        assert!(validate_action(&a, 0).is_ok());
+        let in_sequence = Action::Sequence {
+            steps: vec![keys_of(&["F2"]), a.clone()],
+        };
+        assert_eq!(
+            validate_action(&in_sequence, 0).unwrap_err(),
+            "Sao chép / Dán không dùng trong chuỗi bước"
+        );
+
+        // Menu hiện đúng việc của lượt này.
+        let slots = vec![copy_paste_slot()];
+        let w = DirName::W.index();
+        let at = |ctx: Context| ring_view(&slots, &ctx)[w].clone().unwrap();
+        let copy = at(Context {
+            clipboard: false,
+            pasting: false,
+        });
+        assert_eq!(
+            (copy.label.as_str(), copy.icon.as_str()),
+            ("Sao chép", "copy")
+        );
+        assert_eq!(copy.keys, keys::pretty_chord(&COPY_KEYS.map(String::from)));
+        assert_eq!(copy.unavailable, None);
+        let paste = at(Context {
+            clipboard: true,
+            pasting: true,
+        });
+        assert_eq!(
+            (paste.label.as_str(), paste.icon.as_str()),
+            ("Dán", "paste")
+        );
+        assert_eq!(
+            paste.keys,
+            keys::pretty_chord(&PASTE_KEYS.map(String::from))
+        );
+    }
+
+    #[test]
+    fn explorer_merges_copy_and_paste() {
+        for p in [explorer_profile(), desktop_profile()] {
+            let w = p.slot(DirName::W.index()).unwrap();
+            assert_eq!(
+                (&w.action, w.click_first),
+                (&Action::CopyPaste, true),
+                "{}",
+                p.id
+            );
+            assert!(
+                p.slot(DirName::E.index()).is_none(),
+                "{}: góc Đông để trống",
+                p.id
+            );
+            assert!(p.clone().validated().is_ok());
+        }
+    }
+
+    #[test]
+    fn v4_merges_untouched_copy_and_paste() {
+        let dir = temp_dir("v4");
+        fs::create_dir_all(&dir).unwrap();
+        let old_copy = slot_click(DirName::W, "Sao chép", "copy", keys_of(&COPY_KEYS));
+        let old_paste = slot(DirName::E, "Dán", "paste", keys_of(&PASTE_KEYS));
+        let old = |mut p: Profile| {
+            p.slots.retain(|s| s.dir != DirName::W);
+            p.slots.push(old_copy.clone());
+            p.slots.push(old_paste.clone());
+            p.slots.sort_by_key(|s| s.dir.index());
+            p
+        };
+        // explorer.json như bộ mặc định v3; desktop.json có góc Dán đã đổi phím.
+        write_profile(&dir, &old(explorer_profile())).unwrap();
+        let mut desk = old(desktop_profile());
+        desk.slots
+            .iter_mut()
+            .find(|s| s.dir == DirName::E)
+            .unwrap()
+            .action = keys_of(&["Shift", "Insert"]);
+        write_profile(&dir, &desk).unwrap();
+
+        let (version, errors) = migrate(&dir, 3);
+        assert_eq!((version, errors.len()), (PROFILES_VERSION, 0), "{errors:?}");
+        let (store, _) = Store::load_dir(&dir);
+        let get = |id: &str| store.profiles.iter().find(|p| p.id == id).unwrap().clone();
+        let explorer = get("explorer");
+        assert_eq!(explorer.slot(DirName::W.index()), Some(&copy_paste_slot()));
+        assert!(explorer.slot(DirName::E.index()).is_none());
+        assert_eq!(explorer.slots.len(), 7);
+        // Người dùng đã sửa một trong hai góc: giữ nguyên cả hai.
+        let desk = get("desktop");
+        assert_eq!(desk.slot(DirName::W.index()), Some(&old_copy));
+        assert!(desk.slot(DirName::E.index()).is_some());
+
+        // Chạy lại (đã ở v4) không đổi gì.
+        migrate(&dir, PROFILES_VERSION);
+        let (again, _) = Store::load_dir(&dir);
+        assert_eq!(
+            again.profiles.iter().find(|p| p.id == "explorer").unwrap(),
+            &explorer
+        );
+        let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]
@@ -1413,7 +1610,7 @@ mod tests {
         write_profile(&dir, &old).unwrap();
 
         let (version, errors) = migrate(&dir, 2);
-        assert_eq!((version, errors.len()), (3, 0));
+        assert_eq!((version, errors.len()), (PROFILES_VERSION, 0));
         let (store, _) = Store::load_dir(&dir);
         let desk = store.profiles.iter().find(|p| p.id == "desktop").unwrap();
         let se = desk.slot(DirName::SE.index()).unwrap();
