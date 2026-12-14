@@ -744,14 +744,14 @@ fn init_state(app: &AppHandle) -> AppState {
     }
 }
 
-/// Panic ở thread chuyển đổi (bộ giải mã ảnh gặp file hỏng) được `catch_unwind` bắt lại,
-/// chỉ hỏng lần chuyển đó. Panic ở mọi chỗ khác vẫn tắt app ngay như trước: chạy tiếp với
+/// Panic trong vùng `guarded` của thread chuyển đổi (bộ giải mã ảnh gặp file hỏng) được
+/// `catch_unwind` bắt lại, chỉ hỏng lần chuyển đó. Panic ở mọi chỗ khác vẫn tắt app ngay như trước: chạy tiếp với
 /// hook chuột hay thread nào đó đã chết còn tệ hơn.
 fn install_panic_hook() {
     let default = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |info| {
         default(info);
-        if std::thread::current().name() != Some(actions::CONVERT_THREAD) {
+        if !actions::panic_is_caught() {
             std::process::abort();
         }
     }));

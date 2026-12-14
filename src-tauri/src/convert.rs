@@ -161,6 +161,19 @@ fn natural_cmp(a: &str, b: &str) -> Ordering {
     }
 }
 
+/// Sắp xếp chèn ổn định. `sort_by` của Rust có thể panic khi hàm so sánh không bắc cầu,
+/// mà `StrCmpLogicalW` (so theo ngôn ngữ) không cam kết điều đó. Vùng chọn vốn nhỏ nên
+/// O(n²) không đáng kể.
+fn insertion_sort<T>(items: &mut [T], mut less: impl FnMut(&T, &T) -> bool) {
+    for i in 1..items.len() {
+        let mut j = i;
+        while j > 0 && less(&items[j], &items[j - 1]) {
+            items.swap(j, j - 1);
+            j -= 1;
+        }
+    }
+}
+
 fn name_of(path: &Path) -> String {
     path.file_name()
         .map(|n| n.to_string_lossy().into_owned())
@@ -577,9 +590,10 @@ fn run_with(files: &[String], to: ConvertTarget, open_pdf: OpenPdf) -> Report {
         .filter(|p| !p.is_dir())
         .collect();
     // Thứ tự trang khi gộp PDF: theo tên file như File Explorer, cùng tên thì theo đường dẫn.
-    paths.sort_by(|a, b| {
+    insertion_sort(&mut paths, |a, b| {
         platform::compare_names(&name_of(a), &name_of(b))
             .then_with(|| platform::compare_names(&a.to_string_lossy(), &b.to_string_lossy()))
+            == Ordering::Less
     });
 
     let mut tally = Tally::new(to);
@@ -1388,7 +1402,7 @@ mod tests {
             "a02b.png",
             "Ảnh 9.png",
         ];
-        names.sort_by(|a, b| natural_cmp(a, b));
+        insertion_sort(&mut names, |a, b| natural_cmp(a, b) == Ordering::Less);
         assert_eq!(
             names,
             [

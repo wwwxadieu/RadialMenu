@@ -151,7 +151,7 @@ Lệnh `convert` lấy danh sách file đang chọn trên thread `radial-actions
 
 - Chọn nhiều file (`convert` và `openWith`, khi bật click trước): đọc vùng chọn trước; nếu đã chọn từ 2 file trở lên và cửa sổ dưới con trỏ đang là cửa sổ foreground (Desktop: Progman/WorkerW coi như một) thì dùng luôn vùng chọn, không click. Còn lại thì click chọn file dưới con trỏ rồi đọc lại, vì Desktop hay cửa sổ Explorer phía sau vẫn giữ vùng chọn cũ từ lâu. Không đọc được vùng chọn (không phải Explorer/Desktop) thì báo lỗi luôn, không click.
 - Thứ tự gộp ảnh → PDF: trên Windows so tên file bằng `StrCmpLogicalW`, đúng như File Explorer xếp theo tên; nền tảng khác (và test) dùng `natural_cmp` thuần Rust.
-- Bản release dùng `panic = "unwind"`: thread `radial-convert` bọc mỗi lần chuyển trong `catch_unwind`, nên bộ giải mã ảnh gặp file hỏng mà panic chỉ làm dừng lần chuyển đó. Panic hook trong `lib.rs` vẫn tắt app ngay với panic ở mọi thread khác, như khi còn dùng `abort`.
+- Bản release dùng `panic = "unwind"`: thread `radial-convert` chạy mỗi lần chuyển và phần báo kết quả trong `guarded` (`catch_unwind` + cờ thread-local), nên bộ giải mã ảnh gặp file hỏng mà panic chỉ làm dừng lần chuyển đó. Panic hook trong `lib.rs` vẫn tắt app ngay với mọi panic ngoài vùng đó, như khi còn dùng `abort`. Thứ tự file dùng sắp xếp chèn tự viết vì `sort_by` có thể panic khi hàm so sánh (`StrCmpLogicalW`) không bắc cầu.
 
 | Đầu vào | `to` | Kết quả |
 | --- | --- | --- |

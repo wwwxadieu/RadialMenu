@@ -34,8 +34,26 @@ pub struct Converted {
     pub report: Report,
 }
 
-/// Tên thread chuyển đổi: panic ở thread này không làm tắt app.
-pub const CONVERT_THREAD: &str = "radial-convert";
+const CONVERT_THREAD: &str = "radial-convert";
+
+thread_local! {
+    /// Đang chạy trong `guarded`: panic ở đây được bắt lại, panic hook không tắt app.
+    static GUARDED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Panic vừa xảy ra có nằm trong `guarded` (sẽ được bắt lại) không.
+pub fn panic_is_caught() -> bool {
+    GUARDED.with(std::cell::Cell::get)
+}
+
+/// Chạy `f`, bắt panic nếu có. Chỉ dùng trên thread chuyển đổi: panic ở mọi chỗ khác
+/// vẫn tắt app ngay.
+fn guarded<T>(f: impl FnOnce() -> T) -> std::thread::Result<T> {
+    GUARDED.with(|g| g.set(true));
+    let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(f));
+    GUARDED.with(|g| g.set(false));
+    result
+}
 
 /// Việc giao cho thread chuyển đổi: file đã lấy sẵn từ Explorer.
 struct ConvertJob {
@@ -64,9 +82,10 @@ impl Executor {
                     // Bộ giải mã ảnh bên thứ ba chạy trên file bất kỳ: lỡ panic với một file
                     // hỏng thì chỉ hỏng lần chuyển này, app vẫn chạy (xem `install_panic_hook` trong lib.rs).
                     let ConvertJob { label, files, to } = job;
-                    let report = std::panic::catch_unwind(move || convert::run(&files, to))
-                        .unwrap_or_else(|_| Report::crashed());
-                    converted(Converted { label, report });
+                    let report =
+                        guarded(|| convert::run(&files, to)).unwrap_or_else(|_| Report::crashed());
+                    // Báo kết quả (Nhật ký, thông báo) cũng không được làm chết thread này.
+                    let _ = guarded(|| converted(Converted { label, report }));
                 }
             })
             .expect("không tạo được thread radial-convert");
