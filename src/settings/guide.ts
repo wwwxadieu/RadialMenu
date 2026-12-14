@@ -161,6 +161,12 @@ export function guidePage(host: PageHost): HTMLElement {
           h("b", null, "Mở file bằng app khác: "),
           "kéo menu con “Mở bằng” từ Thư viện lệnh vào bộ File Explorer, rồi kéo menu trên một file để mở nó bằng VS Code, Notepad, Paint hoặc app bất kỳ.",
         ),
+        h(
+          "li",
+          null,
+          h("b", null, "Đổi định dạng file: "),
+          "kéo menu con “Chuyển đổi” từ Thư viện lệnh vào bộ File Explorer (hoặc Desktop), rồi kéo menu trên một file để đổi PNG sang JPG, ảnh sang PDF hay PDF thành ảnh. File mới nằm ngay cạnh file gốc, xong thì Windows hiện thông báo.",
+        ),
         h("li", null, h("b", null, "Tạm tắt menu tròn: "), "gạt “Bật menu” ở góc dưới bên trái, hoặc chuột phải vào icon Radial Menu dưới khay hệ thống."),
         h("li", null, h("b", null, "Đổi màu, tông sáng tối và kích thước menu "), "trong ", link("Giao diện", "appearance"), "."),
       ),
@@ -183,6 +189,10 @@ export function guidePage(host: PageHost): HTMLElement {
         h("p", null, "Bật “Click vào chỗ vừa nhấn trước khi chạy” cho góc đó, để ứng dụng chọn đúng file hay chữ dưới con trỏ trước khi nhận phím tắt."),
       ),
       faq("Góc Dán bị mờ, không chọn được", h("p", null, "Clipboard đang trống. Sao chép một thứ gì đó là góc Dán sáng lại.")),
+      faq(
+        "Chuyển hay gộp nhiều file cùng lúc",
+        h("p", null, "Chọn sẵn các file (giữ Ctrl hoặc Shift khi bấm), rồi kéo menu trên một file bất kỳ trong số đó. Khi đã chọn từ 2 file trở lên, Chuyển đổi và Mở bằng dùng cả vùng chọn, không click chọn lại file dưới con trỏ."),
+      ),
       faq(
         "Chụp màn hình không thấy menu",
         h("p", null, "Menu được ẩn khỏi ảnh chụp để nền mờ nhanh hơn. Tắt “Ẩn menu khỏi ảnh chụp màn hình” trong ", link("Giao diện", "appearance"), "."),

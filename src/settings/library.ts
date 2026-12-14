@@ -2,7 +2,7 @@
 // menu để gán, hoặc bấm (Enter) để gán vào góc đang chọn. Kéo bằng sự kiện con trỏ
 // (không dùng kéo-thả HTML) để chạy ổn trong WebView2.
 import { prettyChord } from "../shared/keys";
-import type { Action } from "../shared/types";
+import type { Action, ConvertTarget } from "../shared/types";
 import { h, icon } from "./dom";
 
 export interface Preset {
@@ -28,6 +28,8 @@ const openIn = (label: string, ico: string, app: string | null): Preset => ({
   action: app === null ? { type: "openWith" } : { type: "openWith", app },
   clickFirst: true,
 });
+/** Chuyển file đang chọn sang định dạng `to`; click chọn file trước. */
+const conv = (label: string, ico: string, to: ConvertTarget): Preset => ({ label, icon: ico, action: { type: "convert", to }, clickFirst: true });
 const run = (label: string, ico: string, cmd: string, ...args: string[]): Preset => ({
   label,
   icon: ico,
@@ -138,6 +140,31 @@ export const LIBRARY: Group[] = [
     ],
   },
   {
+    name: "Chuyển đổi",
+    items: [
+      {
+        label: "Chuyển đổi",
+        icon: "convert",
+        action: {
+          type: "submenu",
+          slots: [
+            { dir: "N", label: "Sang JPG", icon: "image", action: { type: "convert", to: "jpg" }, clickFirst: true },
+            { dir: "NE", label: "Sang ICO", icon: "layers", action: { type: "convert", to: "ico" }, clickFirst: true },
+            { dir: "E", label: "Sang PNG", icon: "image", action: { type: "convert", to: "png" }, clickFirst: true },
+            { dir: "S", label: "Ảnh → PDF", icon: "fileText", action: { type: "convert", to: "pdf" }, clickFirst: true },
+            { dir: "W", label: "Sang WEBP", icon: "image", action: { type: "convert", to: "webp" }, clickFirst: true },
+          ],
+        },
+      },
+      conv("Sang JPG", "image", "jpg"),
+      conv("Sang PNG", "image", "png"),
+      conv("Sang WEBP", "image", "webp"),
+      conv("Sang ICO", "layers", "ico"),
+      conv("Ảnh → PDF", "fileText", "pdf"),
+      conv("PDF → ảnh PNG", "fileImage", "png"),
+    ],
+  },
+  {
     name: "File Explorer",
     items: [
       hk("Thư mục mới", "folderPlus", "Ctrl", "Shift", "N"),
@@ -177,6 +204,9 @@ export function presetHint(a: Action): string {
       return "Mở cài đặt";
     case "openWith":
       return a.app ? `mở bằng ${a.app.replace(/\.exe$/i, "")}` : "hỏi chọn app";
+    case "convert":
+      // Cùng chữ với `describe()` bên Rust (hiện giữa menu).
+      return a.to === "pdf" ? "ảnh → PDF" : `sang ${a.to.toUpperCase()}`;
     case "submenu":
       return `menu con · ${a.slots.length} lệnh`;
     default:

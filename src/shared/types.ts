@@ -2,6 +2,9 @@
 
 export type DirId = "N" | "NE" | "E" | "SE" | "S" | "SW" | "W" | "NW";
 
+/** Định dạng đích của lệnh Chuyển đổi (khớp `ConvertTarget` bên Rust, viết thường). */
+export type ConvertTarget = "png" | "jpg" | "webp" | "bmp" | "ico" | "pdf";
+
 export type Action =
   | { type: "hotkey"; keys: string[] }
   | { type: "command"; cmd: string; args?: string[]; cwd?: string | null }
@@ -11,6 +14,7 @@ export type Action =
   | { type: "wait"; ms: number }
   | { type: "settings" }
   | { type: "openWith"; app?: string }
+  | { type: "convert"; to: ConvertTarget }
   | { type: "submenu"; slots: Slot[] };
 
 export type ActionType = Action["type"];

@@ -431,8 +431,8 @@ export class ProfileEditor {
         toast(`Đã bỏ ${slot.action.slots.length} lệnh của menu con. Bấm Huỷ thay đổi nếu đổi nhầm.`, "info");
       }
       slot.action = defaultAction(t);
-      // Mở bằng cần chọn đúng file dưới con trỏ: bật sẵn click trước.
-      if (t === "openWith") slot.clickFirst = true;
+      // Mở bằng và Chuyển đổi cần chọn đúng file dưới con trỏ: bật sẵn click trước.
+      if (t === "openWith" || t === "convert") slot.clickFirst = true;
       this.touched();
       this.renderSlot();
     });

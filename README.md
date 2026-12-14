@@ -31,10 +31,11 @@ Nhấp chuột phải bình thường (không kéo) vẫn ra menu gốc của Wi
 
 - **Cử chỉ tự nhiên:** nhấn giữ chuột phải, kéo khoảng 10 px là menu mở ngay tại chỗ nhấn. Nhả ở một góc để chạy lệnh, nhả ở giữa để huỷ.
 - **Bộ lệnh theo từng ứng dụng:** tự nhận ra ứng dụng nằm dưới con trỏ, kể cả cửa sổ đang nằm sau. Desktop và cửa sổ File Explorer có bộ lệnh khác nhau dù cùng là `explorer.exe`.
-- **Thư viện lệnh kéo thả:** hơn 60 lệnh soạn sẵn (Sao chép, Dán, Tab mới, Chụp vùng, Phát/Dừng nhạc…). Kéo một lệnh thả vào góc trên hình menu là xong, không cần tự nhập phím tắt.
+- **Thư viện lệnh kéo thả:** hơn 70 lệnh soạn sẵn (Sao chép, Dán, Tab mới, Chụp vùng, Phát/Dừng nhạc…). Kéo một lệnh thả vào góc trên hình menu là xong, không cần tự nhập phím tắt.
 - **Menu con, nhiều hơn 8 lệnh:** một góc có thể là menu con chứa thêm 8 lệnh. Kéo vụt qua mép menu ở góc đó là vòng lệnh đổi sang menu con ngay tại chỗ; hoặc nhả chuột ở góc đó rồi di chuột và bấm chọn.
-- **8 loại hành động:** gửi phím tắt, chạy chương trình, mở URL hoặc thư mục, gõ một đoạn văn bản (có dấu tiếng Việt), chạy chuỗi nhiều bước, mở cài đặt của Radial Menu, mở file bằng app khác, menu con.
+- **9 loại hành động:** gửi phím tắt, chạy chương trình, mở URL hoặc thư mục, gõ một đoạn văn bản (có dấu tiếng Việt), chạy chuỗi nhiều bước, mở cài đặt của Radial Menu, mở file bằng app khác, đổi định dạng file, menu con.
 - **Mở bằng (Open with):** mở file đang chọn trong File Explorer hoặc trên Desktop bằng app bạn chỉ định (VS Code, Notepad, Photoshop…), hoặc hiện hộp thoại "Open with" của Windows. Thư viện có sẵn menu con "Mở bằng".
+- **Chuyển đổi file:** đổi file đang chọn sang PNG, JPG, WEBP, BMP hoặc ICO, gộp nhiều ảnh thành một file PDF, hoặc tách PDF thành ảnh từng trang. File mới nằm ngay cạnh file gốc, không ghi đè file nào; xong việc Windows hiện thông báo. Không cần cài thêm gì. Thư viện có sẵn menu con "Chuyển đổi".
 - **Chọn đúng thứ dưới con trỏ:** với Đổi tên, Xoá, Tới định nghĩa…, app click vào chỗ bạn nhấn trước rồi mới gửi phím, nên lệnh luôn áp vào đúng file hay đúng chữ.
 - **Góc Dán thông minh:** clipboard trống thì góc Dán mờ đi và không chọn được.
 - **Kính mờ thật:** nội dung phía sau menu được làm mờ như tấm kính, cùng hiệu ứng mở và đóng mượt.
@@ -54,6 +55,8 @@ Nhấp chuột phải bình thường (không kéo) vẫn ra menu gốc của Wi
 | <img src="docs/images/menu-paste-off.png" alt="Menu của File Explorer, góc Dán mờ và ghi Clipboard trống"> | <img src="docs/images/menu-app-icon.png" alt="Giữa menu là icon của trình duyệt và tên bộ lệnh"> |
 | **Menu con mở ngay tại chỗ** | **Có bản mới: bấm Cập nhật là xong** |
 | <img src="docs/images/menu-submenu.png" alt="Menu con Cửa sổ đang mở tại chỗ với các lệnh Phóng to, Thu nhỏ, Xếp sang trái, Xếp sang phải"> | <img src="docs/images/settings-update.png" alt="Hộp thoại có bản mới với ghi chú phát hành và nút Cập nhật ngay"> |
+| **Đổi định dạng ngay trên file** | **Chọn định dạng đích trong cài đặt** |
+| <img src="docs/images/menu-convert.png" alt="Menu con Chuyển đổi mở trên một file ảnh trong File Explorer, góc Sang JPG đang sáng"> | <img src="docs/images/settings-convert.png" alt="Sửa góc Sang JPG trong menu con Chuyển đổi: loại hành động Chuyển đổi, ô chọn định dạng PNG, JPG, WEBP, BMP, ICO, PDF và lời gợi ý"> |
 
 ## Tải về và cài đặt
 
@@ -121,6 +124,7 @@ Có ba cách: bấm icon Radial Menu dưới khay hệ thống, chọn góc **C�
 | **Chuỗi bước** | Nhiều bước chạy lần lượt: phím tắt, gõ chữ, chờ, chạy lệnh, mở URL | Alt+D → gõ `wt -d .` → Enter |
 | **Mở cài đặt** | Không cần nhập gì | Mở cửa sổ cài đặt này |
 | **Mở bằng** | Chương trình (tên như `notepad.exe`, `code` hoặc đường dẫn .exe), hoặc chọn "Hỏi mỗi lần" để hiện hộp thoại Open with | Mở file đang chọn bằng VS Code |
+| **Chuyển đổi** | Định dạng đích: PNG, JPG, WEBP, BMP, ICO hoặc PDF | Đổi ảnh PNG đang chọn sang JPG |
 | **Menu con** | Bấm **Mở menu con để sửa**, rồi đặt tối đa 8 lệnh như một vòng menu bình thường | Góc "Cửa sổ" chứa Phóng to, Thu nhỏ, Xếp trái, Xếp phải |
 
 Mỗi góc còn có hai tuỳ chọn:
@@ -131,6 +135,24 @@ Mỗi góc còn có hai tuỳ chọn:
 Trong chương trình, tham số và địa chỉ có thể dùng biến môi trường (`%USERPROFILE%`…) và ba thư mục đặc biệt `%DESKTOP%`, `%DOCUMENTS%`, `%DOWNLOADS%` (đúng cả khi các thư mục này đã chuyển sang OneDrive).
 
 <img src="docs/images/settings-sequence.png" alt="Sửa chuỗi bước: mỗi bước một thẻ, có thể đổi loại, đưa lên xuống hoặc xoá">
+
+### Đổi định dạng file
+
+<img src="docs/images/settings-convert-library.png" alt="Thư viện lệnh mở tới nhóm Chuyển đổi: đang kéo menu con Chuyển đổi thả vào góc Đông Nam của bộ File Explorer">
+
+1. Chọn bộ **File Explorer** (hoặc **Desktop**), mở **Thư viện lệnh**, kéo menu con **Chuyển đổi** thả vào một góc rồi bấm **Lưu**. Menu con này có sẵn Sang JPG, Sang PNG, Sang WEBP, Sang ICO và Ảnh → PDF.
+2. Trong File Explorer, nhấn giữ chuột phải trên một file, kéo qua mép menu ở góc Chuyển đổi rồi kéo tiếp về định dạng cần đổi.
+3. File mới nằm ngay cạnh file gốc. Xong việc Windows hiện một thông báo, ví dụ "Đã chuyển 3 file sang JPG".
+
+| Chọn | Đích | Kết quả |
+| --- | --- | --- |
+| Ảnh PNG, JPG, WEBP, BMP, GIF, TIFF, ICO | PNG, JPG, WEBP, BMP, ICO | Một file mới cùng tên, đuôi mới. JPG và BMP không có nền trong suốt nên được lót nền trắng; ICO có sẵn các cỡ 16, 32, 48 và 256 px |
+| Một hoặc nhiều ảnh | PDF | Gộp thành **một** file PDF, mỗi ảnh một trang, xếp theo tên file như File Explorer |
+| File PDF | PNG, JPG, WEBP, BMP | Mỗi trang thành một ảnh. PDF nhiều trang thì ảnh được gom vào một thư mục cùng tên với file |
+
+Radial Menu không bao giờ ghi đè: trùng tên thì file mới thành `ảnh (1).jpg`, `ảnh (2).jpg`… File đã đúng định dạng đích được bỏ qua, file chưa hỗ trợ (như HEIC, DOCX) được báo lỗi riêng, các file còn lại vẫn chuyển bình thường.
+
+Góc Chuyển đổi tự bật **Click vào chỗ vừa nhấn trước khi chạy** để lấy đúng file dưới con trỏ. Muốn chuyển hay gộp nhiều file cùng lúc: chọn sẵn các file rồi kéo menu trên một file bất kỳ trong số đó. Khi đã chọn từ 2 file trở lên, Radial Menu dùng cả vùng chọn và không click chọn lại.
 
 ### Thêm bộ lệnh cho ứng dụng khác
 
@@ -179,6 +201,8 @@ Mục **Hướng dẫn** ở cuối cột bên trái tóm tắt cách dùng: ba 
 **Icon ở giữa menu không đúng với một số ứng dụng.** Các ứng dụng kiểu UWP (Settings, Calculator…) chạy trong một tiến trình chung của Windows nên có thể hiện icon chung chung.
 
 **Cập nhật hỏi quyền Admin.** Radial Menu được cài cho mọi tài khoản trong `C:\Program Files`, nên Windows hỏi quyền Admin khi cài bản mới. Cài xong app tự mở lại, cài đặt và bộ lệnh giữ nguyên. Không muốn app tự kiểm tra bản mới thì tắt **Tự kiểm tra bản mới** trong trang Cử chỉ & khởi động.
+
+**Chuyển hay gộp nhiều file cùng lúc.** Chọn sẵn các file (giữ Ctrl hoặc Shift khi bấm), rồi kéo menu trên một file bất kỳ trong số đó. Khi đã chọn từ 2 file trở lên, Chuyển đổi và Mở bằng dùng cả vùng chọn.
 
 **Khoá máy bằng Win+L không được.** Windows chặn gửi Win+L bằng phần mềm, nên bộ Mặc định dùng lệnh khoá máy của hệ thống thay cho phím tắt.
 

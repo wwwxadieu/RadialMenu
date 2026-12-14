@@ -2,7 +2,7 @@
 // của bản nháp rồi báo `host.changed()`; đổi cấu trúc (đổi loại, thêm bước) thì
 // báo `host.restructure()` để vẽ lại.
 import { asModifier, joinChord, keyFromCode, MODIFIERS, prettyKey, SPECIAL_KEYS, splitChord } from "../shared/keys";
-import type { Action, ActionType } from "../shared/types";
+import type { Action, ActionType, ConvertTarget } from "../shared/types";
 import { attachSuggestions, dropdown } from "./controls";
 import { field, h, icon, nextId, segmented } from "./dom";
 
@@ -19,6 +19,7 @@ export const TOP_TYPES: ReadonlyArray<readonly [ActionType, string]> = [
   ["sequence", "Chuỗi bước"],
   ["settings", "Mở cài đặt"],
   ["openWith", "Mở bằng"],
+  ["convert", "Chuyển đổi"],
   ["submenu", "Menu con"],
 ];
 
@@ -62,6 +63,8 @@ export function defaultAction(type: ActionType): Action {
       return { type };
     case "openWith":
       return { type, app: "" };
+    case "convert":
+      return { type, to: "jpg" };
     case "submenu":
       return { type, slots: [] };
   }
@@ -103,10 +106,62 @@ function openWithFields(action: Extract<Action, { type: "openWith" }>, host: Act
     h(
       "p",
       { class: "hint" },
-      "Mở file hoặc thư mục đang chọn trong File Explorer hay trên Desktop. Nên bật “Click vào chỗ vừa nhấn trước khi chạy” để chọn đúng file dưới con trỏ; tắt nếu muốn mở cùng lúc nhiều file đã chọn sẵn.",
+      "Mở file hoặc thư mục đang chọn trong File Explorer hay trên Desktop. Nên bật “Click vào chỗ vừa nhấn trước khi chạy” để chọn đúng file dưới con trỏ. Đã chọn sẵn từ 2 file trở lên thì cả vùng chọn được dùng, không click chọn lại.",
     ),
   );
   return box;
+}
+
+// ---------- Chuyển đổi ----------
+
+const CONVERT_TARGETS: ReadonlyArray<readonly [ConvertTarget, string]> = [
+  ["png", "PNG"],
+  ["jpg", "JPG"],
+  ["webp", "WEBP"],
+  ["bmp", "BMP"],
+  ["ico", "ICO"],
+  ["pdf", "PDF"],
+];
+
+const PDF_PAGES = "PDF nhiều trang: mỗi trang một ảnh, gom vào thư mục cùng tên.";
+
+/** Gợi ý theo định dạng đích: chuyển được gì sang gì, và điều cần biết. */
+const CONVERT_NOTES: Record<ConvertTarget, readonly [string, string]> = {
+  png: ["Ảnh → PNG · PDF → ảnh PNG", `Giữ nguyên nền trong suốt. ${PDF_PAGES}`],
+  jpg: ["Ảnh → JPG · PDF → ảnh JPG", `JPG không có nền trong suốt nên được lót nền trắng. ${PDF_PAGES}`],
+  webp: ["Ảnh → WEBP · PDF → ảnh WEBP", `Nén không giảm chất lượng (lossless), giữ nền trong suốt; file thường lớn hơn JPG. ${PDF_PAGES}`],
+  bmp: ["Ảnh → BMP · PDF → ảnh BMP", `BMP không có nền trong suốt nên được lót nền trắng. ${PDF_PAGES}`],
+  ico: ["Ảnh → ICO", "Một file ICO có sẵn 4 cỡ 16, 32, 48 và 256 px; ảnh không vuông được đệm thêm viền trong suốt. Không dùng cho PDF."],
+  pdf: ["Nhiều ảnh → một file PDF", "Gộp mọi ảnh đang chọn thành một file PDF đặt cạnh ảnh đầu tiên, mỗi ảnh một trang, xếp theo tên file như File Explorer."],
+};
+
+function convertFields(action: Extract<Action, { type: "convert" }>, host: ActionHost): HTMLElement {
+  const noteTitle = h("b", { class: "convert-note-title" });
+  const noteText = h("span");
+  const drawNote = () => {
+    const [title, text] = CONVERT_NOTES[action.to] ?? CONVERT_NOTES.jpg;
+    noteTitle.textContent = title;
+    noteText.textContent = text;
+  };
+  // Đổi định dạng chỉ đổi lời gợi ý: không vẽ lại cả bảng để nút vừa chọn giữ focus.
+  const choose = segmented(groupName(), "Chuyển sang", CONVERT_TARGETS, action.to, (to) => {
+    action.to = to;
+    drawNote();
+    host.changed();
+  });
+  choose.classList.add("convert-targets");
+  drawNote();
+  return h(
+    "div",
+    { class: "stack" },
+    choose,
+    h("p", { class: "convert-note", "aria-live": "polite" }, icon("info", 15), h("span", { class: "convert-note-body" }, noteTitle, noteText)),
+    h(
+      "p",
+      { class: "hint" },
+      "Dùng cho file đang chọn trong File Explorer hay trên Desktop: PNG, JPG, WEBP, BMP, GIF, TIFF, ICO và PDF. File mới nằm cạnh file gốc, không ghi đè file nào. Đã chọn sẵn từ 2 file trở lên thì cả vùng chọn được chuyển (hay gộp), kéo menu trên file nào cũng được.",
+    ),
+  );
 }
 
 // ---------- Tách / ghép tham số dòng lệnh ----------
@@ -343,6 +398,8 @@ export function actionFields(action: Action, host: ActionHost, compact = false):
       return h("p", { class: "hint" }, "Mở cửa sổ cài đặt này của Radial Menu. Không cần nhập gì thêm.");
     case "openWith":
       return openWithFields(action, host);
+    case "convert":
+      return convertFields(action, host);
     case "submenu":
       // Trình sửa profile tự vẽ phần này (cần chuyển sang sửa menu con).
       return h("p", { class: "hint" }, "Menu con: thêm tối đa 8 lệnh nữa ở góc này.");

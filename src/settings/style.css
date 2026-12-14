@@ -1339,6 +1339,41 @@ textarea.input {
   margin-left: auto;
 }
 
+/* Chuyển đổi: 6 định dạng nằm một hàng, chữ đuôi file dạng mono */
+.convert-targets .seg-opt span {
+  padding: 0 8px;
+  font-family: var(--mono);
+  font-size: 12.5px;
+  letter-spacing: 0.02em;
+}
+.convert-note {
+  display: flex;
+  gap: 10px;
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--line-soft);
+  background: var(--accent-soft);
+  color: var(--ink-2);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+.convert-note .ico {
+  margin-top: 2px;
+  color: var(--accent-text);
+}
+.convert-note-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.convert-note-title {
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+}
+
 /* ---------- Xem trước menu ---------- */
 
 .radial {

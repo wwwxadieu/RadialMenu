@@ -131,6 +131,7 @@ Mỗi góc trong profile:
 | `wait` | `ms` | chỉ dùng trong `sequence`, tối đa 5000 |
 | `settings` | (không có) | mở cửa sổ cài đặt; không dùng trong `sequence` |
 | `openWith` | `app` (bỏ trống = hộp thoại Open with) | mở file đang chọn trong File Explorer/Desktop; đọc vùng chọn qua `IShellWindows` → `IFolderView`; không dùng trong `sequence` |
+| `convert` | `to`: `png`, `jpg`, `webp`, `bmp`, `ico` hoặc `pdf` | `{ "type": "convert", "to": "jpg" }`; chuyển file đang chọn trong File Explorer/Desktop (cùng cách đọc vùng chọn như `openWith`), xem [Chuyển đổi file](#chuyển-đổi-file); không dùng trong `sequence`, dùng được trong `submenu` |
 | `submenu` | `slots` | danh sách góc như của profile, không lồng thêm `submenu`; không dùng trong `sequence` |
 
 Tuỳ chọn thêm cho mỗi góc:
@@ -141,6 +142,23 @@ Tuỳ chọn thêm cho mỗi góc:
 Profile khớp theo `"match": { "process": [...], "class": [...] }`. Khi nhiều profile cùng khớp, profile có nhiều điều kiện hơn thắng, nên Desktop (process + lớp cửa sổ) thắng Explorer (chỉ process). Trong `cmd`, `args`, `cwd`, `url` có thể dùng biến môi trường và `%DESKTOP%`, `%DOCUMENTS%`, `%DOWNLOADS%`.
 
 Bản mới có thêm profile mặc định nào thì app tự ghi file đó vào thư mục, không đụng tới file bạn đã sửa. Sửa tay xong thì bấm "Nạp lại" trong trang Sao lưu & khôi phục hoặc ở khay hệ thống.
+
+## Chuyển đổi file
+
+Lệnh `convert` lấy danh sách file đang chọn trên thread `radial-actions` (cần COM với Explorer, giống `openWith`), rồi giao việc chuyển cho một thread riêng, vì PDF nhiều trang có thể mất vài giây và thread `radial-actions` chạy tuần tự mọi lệnh của menu. Thư mục được chọn bị bỏ qua; đầu vào nhận theo phần mở rộng, không phân biệt hoa thường: png, jpg, jpeg, webp, bmp, gif (khung đầu), tif, tiff, ico, pdf.
+
+| Đầu vào | `to` | Kết quả |
+| --- | --- | --- |
+| ảnh | `png`, `jpg`, `webp`, `bmp`, `ico` | `<tên>.<đuôi mới>` cạnh file gốc |
+| ảnh đã đúng định dạng (`jpeg` → `jpg`) | cùng loại | bỏ qua, ghi chú "đã là JPG" |
+| một hoặc nhiều ảnh | `pdf` | gộp thành một `<tên ảnh đầu>.pdf` cạnh ảnh đầu tiên (theo thứ tự đường dẫn tăng dần); mỗi ảnh một trang, khổ trang = kích thước ảnh ở 96 DPI |
+| pdf | `png`, `jpg`, `webp`, `bmp` | mỗi trang một ảnh ở 150 DPI (cạnh dài tối đa 6000 px); 1 trang → `<tên>.<đuôi>`, nhiều trang → thư mục `<tên>` chứa `<tên> - trang 01.<đuôi>`… |
+| pdf | `ico` / `pdf` | lỗi "PDF không chuyển được sang ICO" / bỏ qua |
+
+- Không bao giờ ghi đè: trùng tên thì thêm ` (1)`, ` (2)`… (cả với thư mục ảnh của PDF).
+- JPG chất lượng 90; JPG và BMP lót nền trắng. WEBP chỉ mã hoá lossless (giới hạn của crate `image`). ICO gồm các cỡ 16, 32, 48, 256, thu nhỏ giữ tỉ lệ và đệm trong suốt cho vuông.
+- Ghi PDF bằng trình ghi tối giản viết tay (không thêm crate PDF): mỗi trang nhúng một ảnh JPEG (`DCTDecode`). Đọc PDF bằng WinRT `Windows.Data.Pdf` có sẵn trong Windows 10/11.
+- Xong một lần chạy, app hiện một thông báo Windows (`tauri-plugin-notification`), ví dụ "Đã chuyển 3 file sang JPG." hoặc "Đã chuyển 2/3 file sang PNG. Lỗi: a.heic — chưa hỗ trợ định dạng HEIC.". Mỗi lỗi cũng ghi vào Nhật ký. Chưa chọn file nào thì chỉ ghi Nhật ký, không có thông báo.
 
 ## Phát hành
 
@@ -168,3 +186,9 @@ App đã cài hỏi `https://github.com/wwwxadieu/RadialMenu/releases/latest/dow
 10. Cài bằng `-setup.exe`: hỏi quyền Admin, cài vào Program Files, có trong Start menu; gỡ cài đặt sạch.
 11. Menu con: đặt một góc là Menu con có 3 lệnh. Kéo qua mép ở góc đó: vòng lệnh đổi sang menu con, kéo tiếp rồi nhả là chạy. Nhả ở góc đó: menu con chờ bấm, bấm trái vào một lệnh là chạy, bấm ra ngoài thì đóng và cú bấm vẫn tới app bên dưới.
 12. Cập nhật: cài bản cũ hơn từ trang Releases, mở cài đặt, bấm "Kiểm tra bản mới" rồi "Cập nhật ngay": hỏi quyền Admin, cài xong app tự mở lại, "Chạy cùng Windows" vẫn giữ.
+13. Chuyển đổi: kéo menu con "Chuyển đổi" từ Thư viện lệnh vào bộ File Explorer rồi Lưu. Chuẩn bị một thư mục có vài ảnh PNG (một ảnh có nền trong suốt), một PDF nhiều trang và một file `.heic` hoặc `.docx`.
+    - PNG → JPG: kéo menu trên ảnh PNG, chọn Sang JPG. Có `<tên>.jpg` cạnh file gốc, chỗ trong suốt thành nền trắng, có thông báo "Đã chuyển 1 file sang JPG.". Làm lại lần nữa: file mới là `<tên> (1).jpg`, file cũ không bị ghi đè. Chuyển một file `.jpeg` sang JPG: được bỏ qua, ghi chú "đã là JPG".
+    - Ảnh → PDF gộp: chọn 3 ảnh tên `2.png`, `10.png`, `1.png`, kéo menu trên một trong 3 ảnh, chọn Ảnh → PDF. Có một file `1.pdf`, 3 trang theo thứ tự 1, 2, 10 (như File Explorer), mỗi trang vừa khít ảnh; thông báo "Đã gộp 3 ảnh thành 1.pdf.".
+    - Chọn lại file dưới con trỏ: chọn sẵn đúng 1 ảnh A, kéo menu trên ảnh B khác, chọn Sang JPG: B được chuyển (cú click chọn lại B). Chọn sẵn 2 ảnh rồi kéo menu trên ảnh thứ ba: chuyển 2 ảnh đã chọn, vùng chọn không đổi. Mở bằng cũng vậy.
+    - PDF nhiều trang → ảnh: dùng "PDF → ảnh PNG" trên file PDF. Có thư mục cùng tên chứa `<tên> - trang 01.png`, `… - trang 02.png`…, ảnh nét (150 DPI). PDF 1 trang thì ra thẳng `<tên>.png` cạnh file. Trong lúc chuyển PDF dài, menu vẫn mở và chạy lệnh khác bình thường.
+    - File không hỗ trợ: chọn cùng lúc một ảnh PNG và file `.heic` (hoặc `.docx`), chọn Sang PNG/JPG. Ảnh vẫn được chuyển, thông báo có dạng "Đã chuyển 1/2 file sang JPG. Lỗi: … — chưa hỗ trợ định dạng HEIC.", Nhật ký có dòng lỗi. Chọn một thư mục: bị bỏ qua. Không chọn gì (kéo menu ở chỗ trống trong thư mục): chỉ có lỗi "chưa chọn file nào…" trong Nhật ký, không có thông báo. PDF → ICO báo lỗi "PDF không chuyển được sang ICO".
