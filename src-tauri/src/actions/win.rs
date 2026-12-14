@@ -25,9 +25,9 @@ use windows::Win32::UI::Shell::{
     SWC_DESKTOP, SWFO_NEEDDISPATCH,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    GetClassNameW, GetCursorPos, GetForegroundWindow, GetSystemMetrics, GetWindowThreadProcessId,
-    SetCursorPos, SetForegroundWindow, SM_CXVIRTUALSCREEN, SM_CYVIRTUALSCREEN, SM_XVIRTUALSCREEN,
-    SM_YVIRTUALSCREEN, SW_SHOWNORMAL,
+    GetAncestor, GetClassNameW, GetCursorPos, GetForegroundWindow, GetSystemMetrics,
+    GetWindowThreadProcessId, SetCursorPos, SetForegroundWindow, GA_ROOT, SM_CXVIRTUALSCREEN,
+    SM_CYVIRTUALSCREEN, SM_XVIRTUALSCREEN, SM_YVIRTUALSCREEN, SW_SHOWNORMAL,
 };
 
 use crate::hook::SIGNATURE;
@@ -309,6 +309,22 @@ unsafe fn selection_of(provider: &IServiceProvider) -> windows::core::Result<Vec
         }
         Ok(paths)
     }
+}
+
+/// `target` (HWND gốc dưới điểm nhấn) có đang là cửa sổ người dùng làm việc không.
+/// Màn hình nền có hai lớp cửa sổ (Progman, WorkerW) nên coi chúng như một.
+pub fn is_foreground(target: Option<isize>) -> bool {
+    let Some(target) = target else {
+        return false;
+    };
+    let root = HWND(target as *mut c_void);
+    let foreground = unsafe { GetForegroundWindow() };
+    if foreground.0.is_null() {
+        return false;
+    }
+    let foreground = unsafe { GetAncestor(foreground, GA_ROOT) };
+    let desktop = |hwnd: HWND| matches!(class_of(hwnd).as_str(), "Progman" | "WorkerW");
+    foreground == root || (desktop(foreground) && desktop(root))
 }
 
 /// File đang chọn trong cửa sổ File Explorer `target` (HWND gốc dưới điểm nhấn),

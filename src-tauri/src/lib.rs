@@ -744,7 +744,21 @@ fn init_state(app: &AppHandle) -> AppState {
     }
 }
 
+/// Panic ở thread chuyển đổi (bộ giải mã ảnh gặp file hỏng) được `catch_unwind` bắt lại,
+/// chỉ hỏng lần chuyển đó. Panic ở mọi chỗ khác vẫn tắt app ngay như trước: chạy tiếp với
+/// hook chuột hay thread nào đó đã chết còn tệ hơn.
+fn install_panic_hook() {
+    let default = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        default(info);
+        if std::thread::current().name() != Some(actions::CONVERT_THREAD) {
+            std::process::abort();
+        }
+    }));
+}
+
 pub fn run() {
+    install_panic_hook();
     let app = tauri::Builder::default()
         // Phải đăng ký đầu tiên: mở app lần nữa chỉ đưa cửa sổ đang chạy lên trước.
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {

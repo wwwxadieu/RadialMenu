@@ -159,7 +159,7 @@ function convertFields(action: Extract<Action, { type: "convert" }>, host: Actio
     h(
       "p",
       { class: "hint" },
-      "Dùng cho file đang chọn trong File Explorer hay trên Desktop: PNG, JPG, WEBP, BMP, GIF, TIFF, ICO và PDF. File mới nằm cạnh file gốc, không ghi đè file nào. Đã chọn sẵn từ 2 file trở lên thì cả vùng chọn được chuyển (hay gộp), kéo menu trên file nào cũng được.",
+      "Dùng cho file đang chọn trong File Explorer hay trên Desktop: PNG, JPG (cả JFIF), WEBP, BMP, GIF, TIFF, ICO và PDF. File mới nằm cạnh file gốc, không ghi đè file nào. Đã chọn sẵn từ 2 file trở lên thì cả vùng chọn được chuyển (hay gộp), kéo menu trên file nào cũng được.",
     ),
   );
 }

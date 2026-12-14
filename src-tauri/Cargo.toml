@@ -60,5 +60,7 @@ windows = { version = "0.62", features = [
 codegen-units = 1
 lto = true
 opt-level = "s"
-panic = "abort"
+# "unwind" để thread chuyển đổi bắt được panic của bộ giải mã ảnh; mọi thread khác vẫn
+# tắt app ngay khi panic nhờ panic hook trong lib.rs.
+panic = "unwind"
 strip = true

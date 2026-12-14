@@ -1,13 +1,15 @@
 //! Render trang PDF thành ảnh bằng WinRT `Windows.Data.Pdf` (có sẵn trong Windows 10/11).
 
+use std::cmp::Ordering;
 use std::path::Path;
 
 use image::DynamicImage;
-use windows::core::{Error, HSTRING};
+use windows::core::{Error, HSTRING, PCWSTR};
 use windows::Data::Pdf::{PdfDocument, PdfPageRenderOptions};
 use windows::Storage::StorageFile;
 use windows::Storage::Streams::{DataReader, InMemoryRandomAccessStream};
 use windows::Win32::System::Com::{CoInitializeEx, COINIT_MULTITHREADED};
+use windows::Win32::UI::Shell::StrCmpLogicalW;
 
 use super::{render_size, PdfPages};
 
@@ -18,6 +20,13 @@ pub fn init_thread() {
     unsafe {
         let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
     }
+}
+
+/// So sánh hai tên file đúng như File Explorer xếp theo tên (số theo giá trị, theo ngôn ngữ).
+pub fn compare_names(a: &str, b: &str) -> Ordering {
+    let wide = |s: &str| s.encode_utf16().chain(Some(0)).collect::<Vec<u16>>();
+    let (a, b) = (wide(a), wide(b));
+    unsafe { StrCmpLogicalW(PCWSTR(a.as_ptr()), PCWSTR(b.as_ptr())) }.cmp(&0)
 }
 
 struct WinPdf {

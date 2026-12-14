@@ -146,7 +146,7 @@ Trong chương trình, tham số và địa chỉ có thể dùng biến môi tr
 
 | Chọn | Đích | Kết quả |
 | --- | --- | --- |
-| Ảnh PNG, JPG, WEBP, BMP, GIF, TIFF, ICO | PNG, JPG, WEBP, BMP, ICO | Một file mới cùng tên, đuôi mới. JPG và BMP không có nền trong suốt nên được lót nền trắng; ICO có sẵn các cỡ 16, 32, 48 và 256 px |
+| Ảnh PNG, JPG (cả JFIF), WEBP, BMP, GIF, TIFF, ICO | PNG, JPG, WEBP, BMP, ICO | Một file mới cùng tên, đuôi mới. JPG và BMP không có nền trong suốt nên được lót nền trắng; ICO có sẵn các cỡ 16, 32, 48 và 256 px |
 | Một hoặc nhiều ảnh | PDF | Gộp thành **một** file PDF, mỗi ảnh một trang, xếp theo tên file như File Explorer |
 | File PDF | PNG, JPG, WEBP, BMP | Mỗi trang thành một ảnh. PDF nhiều trang thì ảnh được gom vào một thư mục cùng tên với file |
 

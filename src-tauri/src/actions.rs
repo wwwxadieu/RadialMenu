@@ -34,6 +34,9 @@ pub struct Converted {
     pub report: Report,
 }
 
+/// Tên thread chuyển đổi: panic ở thread này không làm tắt app.
+pub const CONVERT_THREAD: &str = "radial-convert";
+
 /// Việc giao cho thread chuyển đổi: file đã lấy sẵn từ Explorer.
 struct ConvertJob {
     label: String,
@@ -54,15 +57,16 @@ impl Executor {
     ) -> Self {
         let (convert_tx, convert_rx) = mpsc::channel::<ConvertJob>();
         std::thread::Builder::new()
-            .name("radial-convert".into())
+            .name(CONVERT_THREAD.into())
             .spawn(move || {
                 convert::init_thread();
                 for job in convert_rx {
-                    let report = convert::run(&job.files, job.to);
-                    converted(Converted {
-                        label: job.label,
-                        report,
-                    });
+                    // Bộ giải mã ảnh bên thứ ba chạy trên file bất kỳ: lỡ panic với một file
+                    // hỏng thì chỉ hỏng lần chuyển này, app vẫn chạy (xem `install_panic_hook` trong lib.rs).
+                    let ConvertJob { label, files, to } = job;
+                    let report = std::panic::catch_unwind(move || convert::run(&files, to))
+                        .unwrap_or_else(|_| Report::crashed());
+                    converted(Converted { label, report });
                 }
             })
             .expect("không tạo được thread radial-convert");
@@ -128,6 +132,7 @@ const KEEP_SELECTION: usize = 2;
 fn selected_files(job: &Job) -> Result<Vec<String>, String> {
     pick_files(
         job.click_first,
+        platform::is_foreground(job.target),
         || platform::selected_files(job.target),
         || {
             platform::click_at(job.origin.0, job.origin.1);
@@ -144,16 +149,23 @@ fn selected_files(job: &Job) -> Result<Vec<String>, String> {
 /// thì click sẽ làm mất chúng. Vì vậy đọc lựa chọn trước: có từ 2 file trở lên thì dùng
 /// luôn, không click. Chưa chọn gì hoặc chỉ 1 file (có thể không phải file dưới con trỏ)
 /// thì click để chọn file dưới con trỏ rồi đọc lại.
+///
+/// `fresh`: cửa sổ dưới con trỏ đang là cửa sổ người dùng làm việc. Desktop hay cửa sổ
+/// Explorer nằm phía sau vẫn giữ vùng chọn cũ từ lâu; khi đó luôn click để lấy đúng file
+/// dưới con trỏ. Không đọc được (không phải Explorer/Desktop) thì báo lỗi luôn, không click
+/// để khỏi bấm nhầm vào thứ khác (ví dụ một đường link trong trình duyệt).
 fn pick_files(
     click_first: bool,
+    fresh: bool,
     mut read: impl FnMut() -> Result<Vec<String>, String>,
     click: impl FnOnce(),
 ) -> Result<Vec<String>, String> {
     if click_first {
-        match read() {
-            Ok(files) if files.len() >= KEEP_SELECTION => return Ok(files),
-            _ => click(),
+        let files = read()?;
+        if fresh && files.len() >= KEEP_SELECTION {
+            return Ok(files);
         }
+        click();
     }
     let files = read()?;
     if files.is_empty() {
@@ -288,6 +300,9 @@ mod platform {
     pub fn selected_files(_target: Option<isize>) -> Result<Vec<String>, String> {
         Err(UNSUPPORTED.into())
     }
+    pub fn is_foreground(_target: Option<isize>) -> bool {
+        false
+    }
     pub fn launch_with(_app: &str, _files: &[String]) -> Result<(), String> {
         Err(UNSUPPORTED.into())
     }
@@ -309,26 +324,31 @@ mod tests {
 
         // Đã chọn 3 file: dùng luôn, không click.
         let three = list(&["a.png", "b.png", "c.png"]);
-        let got = pick_files(true, || Ok(three.clone()), click).unwrap();
-        assert_eq!((got, clicked.get()), (three, false));
+        let got = pick_files(true, true, || Ok(three.clone()), click).unwrap();
+        assert_eq!((got, clicked.get()), (three.clone(), false));
+
+        // Vùng chọn cũ ở cửa sổ phía sau (Desktop đã chọn từ lâu): click lấy file dưới con trỏ.
+        let mut reads = vec![three, list(&["report.pdf"])].into_iter();
+        let got = pick_files(true, false, || Ok(reads.next().unwrap()), click).unwrap();
+        assert_eq!((got, clicked.replace(false)), (list(&["report.pdf"]), true));
 
         // Chỉ 1 file (hoặc chưa chọn gì): click rồi đọc lại.
         let mut reads = vec![list(&["d.png"]), list(&["c.png"])].into_iter();
-        let got = pick_files(true, || Ok(reads.next().unwrap()), click).unwrap();
+        let got = pick_files(true, true, || Ok(reads.next().unwrap()), click).unwrap();
         assert_eq!((got, clicked.replace(false)), (list(&["c.png"]), true));
         let mut reads = vec![vec![], list(&["c.png"])].into_iter();
-        assert!(pick_files(true, || Ok(reads.next().unwrap()), click).is_ok());
+        assert!(pick_files(true, true, || Ok(reads.next().unwrap()), click).is_ok());
         assert!(clicked.replace(false));
 
-        // Lần đọc đầu lỗi: vẫn click rồi thử lại; lỗi lần sau thì báo ra.
-        let err = pick_files(true, || Err("không phải Explorer".to_string()), click);
+        // Không đọc được (không phải Explorer): báo lỗi luôn, không click.
+        let err = pick_files(true, true, || Err("không phải Explorer".to_string()), click);
         assert_eq!(err.unwrap_err(), "không phải Explorer");
-        assert!(clicked.replace(false));
+        assert!(!clicked.get());
 
         // Không bật click trước: đọc một lần, không click.
-        let got = pick_files(false, || Ok(list(&["x.pdf"])), click).unwrap();
+        let got = pick_files(false, true, || Ok(list(&["x.pdf"])), click).unwrap();
         assert_eq!((got, clicked.get()), (list(&["x.pdf"]), false));
-        let empty = pick_files(false, || Ok(Vec::new()), click).unwrap_err();
+        let empty = pick_files(false, true, || Ok(Vec::new()), click).unwrap_err();
         assert!(empty.starts_with("chưa chọn file nào"));
     }
 

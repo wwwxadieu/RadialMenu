@@ -48,6 +48,18 @@ pub struct Report {
     pub errors: Vec<String>,
 }
 
+impl Report {
+    /// Bộ giải mã gặp lỗi nặng (panic) giữa chừng: các file đã chuyển xong vẫn giữ nguyên.
+    pub fn crashed() -> Self {
+        let why =
+            "gặp lỗi khi đọc file (có thể file bị hỏng); các file đã chuyển xong vẫn được giữ";
+        Self {
+            summary: format!("Chuyển đổi dừng giữa chừng: {why}."),
+            errors: vec![format!("Chuyển đổi dừng giữa chừng — {why}")],
+        }
+    }
+}
+
 /// Chuẩn bị thread chuyển đổi (WinRT cần COM). Gọi một lần, trên thread sẽ gọi `run`.
 pub fn init_thread() {
     platform::init_thread();
@@ -105,7 +117,8 @@ fn classify(path: &Path) -> Result<Input, String> {
         "webp" => Ok(Input::Image(Some(ConvertTarget::Webp))),
         "bmp" => Ok(Input::Image(Some(ConvertTarget::Bmp))),
         "ico" => Ok(Input::Image(Some(ConvertTarget::Ico))),
-        "gif" | "tif" | "tiff" => Ok(Input::Image(None)),
+        // JFIF/JPE là JPEG đuôi khác (Edge, Chrome hay lưu ảnh kiểu này): đổi sang JPG có ích.
+        "gif" | "tif" | "tiff" | "jfif" | "jpe" => Ok(Input::Image(None)),
         "pdf" => Ok(Input::Pdf),
         "" => Err("không rõ định dạng (file không có phần mở rộng)".into()),
         other => Err(format!("chưa hỗ trợ định dạng {}", other.to_uppercase())),
@@ -114,6 +127,9 @@ fn classify(path: &Path) -> Result<Input, String> {
 
 /// So sánh tên file kiểu File Explorer: không phân biệt hoa thường, cụm chữ số so theo
 /// giá trị số ("2.png" đứng trước "10.png", "Ảnh 2" trước "Ảnh 10").
+/// Trên Windows dùng thẳng `StrCmpLogicalW` của Explorer (đúng cả chữ có dấu); hàm này
+/// dành cho nền tảng khác và test.
+#[cfg_attr(windows, allow(dead_code))]
 fn natural_cmp(a: &str, b: &str) -> Ordering {
     fn digits(it: &mut std::iter::Peekable<std::str::Chars>) -> String {
         let mut s = String::new();
@@ -562,8 +578,8 @@ fn run_with(files: &[String], to: ConvertTarget, open_pdf: OpenPdf) -> Report {
         .collect();
     // Thứ tự trang khi gộp PDF: theo tên file như File Explorer, cùng tên thì theo đường dẫn.
     paths.sort_by(|a, b| {
-        natural_cmp(&name_of(a), &name_of(b))
-            .then_with(|| natural_cmp(&a.to_string_lossy(), &b.to_string_lossy()))
+        platform::compare_names(&name_of(a), &name_of(b))
+            .then_with(|| platform::compare_names(&a.to_string_lossy(), &b.to_string_lossy()))
     });
 
     let mut tally = Tally::new(to);
@@ -749,6 +765,10 @@ mod platform {
     use super::PdfPages;
 
     pub fn init_thread() {}
+
+    pub fn compare_names(a: &str, b: &str) -> std::cmp::Ordering {
+        super::natural_cmp(a, b)
+    }
 
     pub fn open_pdf(_path: &Path) -> Result<Box<dyn PdfPages>, String> {
         Err("đọc PDF chỉ chạy được trên Windows".into())
@@ -1340,6 +1360,21 @@ mod tests {
             out: "Ảnh 1.pdf".into(),
         });
         assert_eq!(summarize(&merged), "Đã gộp 5 ảnh thành Ảnh 1.pdf.");
+    }
+
+    #[test]
+    fn jfif_counts_as_image_to_convert_and_crash_report_is_readable() {
+        // JFIF/JPE: giải mã như JPEG, đổi sang JPG không bị coi là "đã là JPG".
+        for name in ["anh.jfif", "anh.JPE"] {
+            assert_eq!(classify(Path::new(name)), Ok(Input::Image(None)));
+        }
+        assert_eq!(
+            classify(Path::new("anh.jpeg")),
+            Ok(Input::Image(Some(ConvertTarget::Jpg)))
+        );
+        let crashed = Report::crashed();
+        assert!(crashed.summary.starts_with("Chuyển đổi dừng giữa chừng"));
+        assert_eq!(crashed.errors.len(), 1);
     }
 
     #[test]

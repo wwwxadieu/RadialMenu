@@ -147,7 +147,11 @@ Bản mới có thêm profile mặc định nào thì app tự ghi file đó và
 
 ## Chuyển đổi file
 
-Lệnh `convert` lấy danh sách file đang chọn trên thread `radial-actions` (cần COM với Explorer, giống `openWith`), rồi giao việc chuyển cho thread `radial-convert` (chạy lần lượt từng lần chuyển, có COM MTA cho WinRT), vì PDF nhiều trang có thể mất vài giây và thread `radial-actions` chạy tuần tự mọi lệnh của menu. Thư mục được chọn bị bỏ qua; loại đầu vào (và việc bỏ qua file đã đúng định dạng) nhận theo phần mở rộng, không phân biệt hoa thường: png, jpg, jpeg, webp, bmp, gif (khung đầu), tif, tiff, ico, pdf. Còn nội dung ảnh thì giải mã theo phần đầu file, nên ảnh PNG đặt nhầm đuôi `.jpg` vẫn đọc được.
+Lệnh `convert` lấy danh sách file đang chọn trên thread `radial-actions` (cần COM với Explorer, giống `openWith`), rồi giao việc chuyển cho thread `radial-convert` (chạy lần lượt từng lần chuyển, có COM MTA cho WinRT), vì PDF nhiều trang có thể mất vài giây và thread `radial-actions` chạy tuần tự mọi lệnh của menu. Thư mục được chọn bị bỏ qua; loại đầu vào (và việc bỏ qua file đã đúng định dạng) nhận theo phần mở rộng, không phân biệt hoa thường: png, jpg, jpeg, jfif, jpe, webp, bmp, gif (khung đầu), tif, tiff, ico, pdf. Còn nội dung ảnh thì giải mã theo phần đầu file, nên ảnh PNG đặt nhầm đuôi `.jpg` vẫn đọc được.
+
+- Chọn nhiều file (`convert` và `openWith`, khi bật click trước): đọc vùng chọn trước; nếu đã chọn từ 2 file trở lên và cửa sổ dưới con trỏ đang là cửa sổ foreground (Desktop: Progman/WorkerW coi như một) thì dùng luôn vùng chọn, không click. Còn lại thì click chọn file dưới con trỏ rồi đọc lại, vì Desktop hay cửa sổ Explorer phía sau vẫn giữ vùng chọn cũ từ lâu. Không đọc được vùng chọn (không phải Explorer/Desktop) thì báo lỗi luôn, không click.
+- Thứ tự gộp ảnh → PDF: trên Windows so tên file bằng `StrCmpLogicalW`, đúng như File Explorer xếp theo tên; nền tảng khác (và test) dùng `natural_cmp` thuần Rust.
+- Bản release dùng `panic = "unwind"`: thread `radial-convert` bọc mỗi lần chuyển trong `catch_unwind`, nên bộ giải mã ảnh gặp file hỏng mà panic chỉ làm dừng lần chuyển đó. Panic hook trong `lib.rs` vẫn tắt app ngay với panic ở mọi thread khác, như khi còn dùng `abort`.
 
 | Đầu vào | `to` | Kết quả |
 | --- | --- | --- |
