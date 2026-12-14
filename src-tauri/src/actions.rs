@@ -18,6 +18,8 @@ pub struct Job {
     pub action: Action,
     /// Click chuột trái tại `origin` trước khi chạy (chọn thứ dưới con trỏ).
     pub click_first: bool,
+    /// Góc Sao chép / Dán: menu vừa hiện lượt Dán.
+    pub paste: bool,
     /// Điểm nhấn chuột phải, toạ độ màn hình vật lý.
     pub origin: (i32, i32),
     /// Cửa sổ gốc dưới điểm nhấn: được kích hoạt trước khi gửi phím.
@@ -158,7 +160,9 @@ pub fn copy_paste_pasting(clipboard: bool) -> bool {
 
 /// Chạy góc Sao chép / Dán theo lượt rồi đổi lượt.
 fn copy_paste(job: &Job) -> Result<(), String> {
-    let pasting = copy_paste_pasting(crate::foreground::clipboard_has_data());
+    // Làm đúng lượt menu vừa hiện cho người dùng thấy.
+    let pasting = job.paste;
+    let before = crate::foreground::clipboard_sequence();
     if pasting {
         // Dán vào chỗ đang mở: không click (click lên file chỉ làm đổi vùng chọn).
         if let Some(hwnd) = job.target {
@@ -173,7 +177,15 @@ fn copy_paste(job: &Job) -> Result<(), String> {
     perform(&Action::Hotkey {
         keys: keys.map(String::from).to_vec(),
     })?;
-    PASTE_NEXT.store(!pasting, Ordering::Relaxed);
+    if pasting {
+        PASTE_NEXT.store(false, Ordering::Relaxed);
+    } else {
+        // Chỉ thành lượt Dán khi Ctrl+C thật sự chép được gì (bấm vào chỗ trống thì không).
+        std::thread::sleep(Duration::from_millis(150));
+        if crate::foreground::clipboard_sequence() != before {
+            PASTE_NEXT.store(true, Ordering::Relaxed);
+        }
+    }
     Ok(())
 }
 

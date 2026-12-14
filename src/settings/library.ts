@@ -43,7 +43,7 @@ export const LIBRARY: Group[] = [
       hk("Sao chép", "copy", "Ctrl", "C"),
       hk("Cắt", "scissors", "Ctrl", "X"),
       hk("Dán", "paste", "Ctrl", "V"),
-      { label: "Sao chép / Dán", icon: "copy", action: { type: "copyPaste" } },
+      { label: "Sao chép / Dán", icon: "copy", action: { type: "copyPaste" }, clickFirst: true },
       hk("Hoàn tác", "undo", "Ctrl", "Z"),
       hk("Làm lại", "redo", "Ctrl", "Y"),
       hk("Chọn tất cả", "textCursor", "Ctrl", "A"),

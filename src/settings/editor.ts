@@ -433,6 +433,8 @@ export class ProfileEditor {
       slot.action = defaultAction(t);
       // Mở bằng và Chuyển đổi cần chọn đúng file dưới con trỏ: bật sẵn click trước.
       if (t === "openWith" || t === "convert") slot.clickFirst = true;
+      // Sao chép / Dán ẩn ô "Chỉ bật khi clipboard có dữ liệu": bỏ giá trị cũ còn sót.
+      if (t === "copyPaste") delete slot.when;
       this.touched();
       this.renderSlot();
     });

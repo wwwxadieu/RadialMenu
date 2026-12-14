@@ -245,6 +245,11 @@ pub struct Slot {
 
 impl Slot {
     pub fn condition(&self) -> When {
+        // Góc Sao chép / Dán tự về lượt Sao chép khi clipboard trống, nên luôn dùng được
+        // (bỏ qua `when` còn sót lại từ loại lệnh cũ hay do sửa tay file JSON).
+        if self.action == Action::CopyPaste {
+            return When::Always;
+        }
         self.when.unwrap_or(if self.action.is_paste() {
             When::Clipboard
         } else {
@@ -713,7 +718,10 @@ fn patch_copy_paste(dir: &Path, file: &str) -> Result<(), String> {
             *s = copy_paste_slot();
         }
     }
-    write_profile(dir, &p).map_err(|e| format!("Không ghi được {file}: {e}"))
+    // Ghi đè đúng file vừa đọc: `write_profile` đặt tên theo `id`, mà file sửa tay có thể
+    // mang id khác tên file, khi đó sẽ sinh thêm một file trùng profile.
+    let text = serde_json::to_string_pretty(&p).expect("profile luôn ghi được ra JSON");
+    fs::write(&path, text + "\n").map_err(|e| format!("Không ghi được {file}: {e}"))
 }
 
 /// Bộ mặc định v3: góc Mở Terminal của Desktop thành Cài đặt Radial Menu,
@@ -1508,6 +1516,19 @@ mod tests {
         );
         assert_eq!(copy.keys, keys::pretty_chord(&COPY_KEYS.map(String::from)));
         assert_eq!(copy.unavailable, None);
+        // `when` còn sót (đổi từ loại khác sang, hay sửa tay JSON) không được khoá góc này
+        // khi clipboard trống: lúc đó chính là lúc cần Sao chép.
+        let mut leftover = copy_paste_slot();
+        leftover.when = Some(When::Clipboard);
+        let empty = Context::default();
+        assert_eq!(leftover.unavailable(&empty), None);
+        assert_eq!(
+            ring_view(&[leftover], &empty)[w]
+                .as_ref()
+                .unwrap()
+                .unavailable,
+            None
+        );
         let paste = at(Context {
             clipboard: true,
             pasting: true,
@@ -1584,6 +1605,35 @@ mod tests {
             again.profiles.iter().find(|p| p.id == "explorer").unwrap(),
             &explorer
         );
+
+        // File hỏng: báo lỗi, không ghi đè. File sửa tay có id khác tên file: sửa tại chỗ,
+        // không sinh thêm file thứ hai trùng profile.
+        fs::write(dir.join("desktop.json"), "{ hỏng").unwrap();
+        let mut renamed = old(explorer_profile());
+        renamed.id = "kham-pha".into();
+        fs::write(
+            dir.join("explorer.json"),
+            serde_json::to_string_pretty(&renamed).unwrap(),
+        )
+        .unwrap();
+        let (_, errors) = migrate(&dir, 3);
+        assert!(
+            errors.iter().any(|e| e.starts_with("desktop.json")),
+            "{errors:?}"
+        );
+        assert_eq!(
+            fs::read_to_string(dir.join("desktop.json")).unwrap(),
+            "{ hỏng"
+        );
+        assert!(!dir.join("kham-pha.json").exists());
+        let (store, _) = Store::load_dir(&dir);
+        let merged: Vec<_> = store
+            .profiles
+            .iter()
+            .filter(|p| p.id == "kham-pha")
+            .collect();
+        assert_eq!(merged.len(), 1);
+        assert_eq!(merged[0].slot(DirName::W.index()), Some(&copy_paste_slot()));
         let _ = fs::remove_dir_all(&dir);
     }
 

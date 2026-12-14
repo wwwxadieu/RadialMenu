@@ -38,7 +38,7 @@ Nhấp chuột phải bình thường (không kéo) vẫn ra menu gốc của Wi
 - **Chuyển đổi file:** đổi file đang chọn sang PNG, JPG, WEBP, BMP hoặc ICO, gộp nhiều ảnh thành một file PDF, hoặc tách PDF thành ảnh từng trang. File mới nằm ngay cạnh file gốc, không ghi đè file nào; xong việc Windows hiện thông báo. Không cần cài thêm gì. Thư viện có sẵn menu con "Chuyển đổi".
 - **Chọn đúng thứ dưới con trỏ:** với Đổi tên, Xoá, Tới định nghĩa…, app click vào chỗ bạn nhấn trước rồi mới gửi phím, nên lệnh luôn áp vào đúng file hay đúng chữ.
 - **Sao chép và Dán chung một góc:** trong File Explorer và trên Desktop, góc Tây vừa là Sao chép vừa là Dán. Sao chép xong, góc đó thành Dán để bạn sang thư mục khác dán; dán xong lại về Sao chép.
-- **Góc Dán thông minh:** clipboard trống thì góc Dán mờ đi và không chọn được.
+- **Góc Dán thông minh:** góc Dán (Ctrl+V) bạn tự đặt sẽ mờ đi và không chọn được khi clipboard trống.
 - **Kính mờ thật:** nội dung phía sau menu được làm mờ như tấm kính, cùng hiệu ứng mở và đóng mượt.
 - **Icon thật của ứng dụng** ở giữa menu, để biết chắc mình đang dùng bộ lệnh nào.
 - **Màu theo ý bạn:** tông sáng/tối, 5 màu nhấn có sẵn và bộ chọn màu tự do (kéo chọn, nhập mã HEX hoặc lấy màu ngay trên màn hình). Kích thước menu 80–140%.
@@ -53,7 +53,7 @@ Nhấp chuột phải bình thường (không kéo) vẫn ra menu gốc của Wi
 | --- | --- |
 | <img src="docs/images/menu-dark.png" alt="Menu tròn tông tối trên trình duyệt, góc Tải lại đang sáng"> | <img src="docs/images/menu-light.png" alt="Menu tròn tông sáng trên trình soạn thảo, góc Emoji đang sáng"> |
 | **Clipboard trống: góc Dán mờ đi** | **Icon thật của ứng dụng ở giữa** |
-| <img src="docs/images/menu-paste-off.png" alt="Menu của File Explorer, góc Dán mờ và ghi Clipboard trống"> | <img src="docs/images/menu-app-icon.png" alt="Giữa menu là icon của trình duyệt và tên bộ lệnh"> |
+| <img src="docs/images/menu-paste-off.png" alt="Menu có góc Dán tự đặt, góc đó mờ và ghi Clipboard trống"> | <img src="docs/images/menu-app-icon.png" alt="Giữa menu là icon của trình duyệt và tên bộ lệnh"> |
 | **Menu con mở ngay tại chỗ** | **Có bản mới: bấm Cập nhật là xong** |
 | <img src="docs/images/menu-submenu.png" alt="Menu con Cửa sổ đang mở tại chỗ với các lệnh Phóng to, Thu nhỏ, Xếp sang trái, Xếp sang phải"> | <img src="docs/images/settings-update.png" alt="Hộp thoại có bản mới với ghi chú phát hành và nút Cập nhật ngay"> |
 | **Đổi định dạng ngay trên file** | **Chọn định dạng đích trong cài đặt** |

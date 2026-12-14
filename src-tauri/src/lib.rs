@@ -578,6 +578,8 @@ fn handle_effect(app: &AppHandle, effect: Effect) {
                             label: slot.label,
                             action: slot.action,
                             click_first: slot.click_first,
+                            // Lượt Sao chép / Dán đúng như menu vừa hiện.
+                            paste: s.ctx.pasting,
                             origin: s.origin,
                             target: s.target.as_ref().map(|t| t.hwnd),
                         });

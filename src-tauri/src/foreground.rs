@@ -56,6 +56,17 @@ pub fn clipboard_has_data() -> bool {
     true
 }
 
+/// Số thứ tự clipboard: đổi mỗi khi có app ghi vào clipboard.
+#[cfg(windows)]
+pub fn clipboard_sequence() -> u32 {
+    unsafe { windows::Win32::System::DataExchange::GetClipboardSequenceNumber() }
+}
+
+#[cfg(not(windows))]
+pub fn clipboard_sequence() -> u32 {
+    0
+}
+
 /// Các app đang có cửa sổ hiện trên taskbar, mỗi app một dòng (trừ chính Radial Menu).
 #[cfg(windows)]
 pub fn running_apps() -> Vec<AppInfo> {
